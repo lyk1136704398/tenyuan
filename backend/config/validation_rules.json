@@ -1,0 +1,836 @@
+{
+  "version": "2.0",
+  "description": "电气报价BOM三层校验规则体系",
+  "rule_categories": [
+    {
+      "id": "HV",
+      "name": "高压柜规则",
+      "description": "高压开关柜(如KYN28、XGN15等)校验规则",
+      "cabinet_match_keywords": [
+        "高压柜",
+        "高压开关柜",
+        "KYN",
+        "XGN",
+        "HXGN",
+        "JYN",
+        "中压",
+        "10kV",
+        "35kV",
+        "12kV",
+        "40.5kV"
+      ]
+    },
+    {
+      "id": "LV",
+      "name": "低压柜规则",
+      "description": "低压配电柜(如GCS、GCK、GGD、MNS等)校验规则",
+      "cabinet_match_keywords": [
+        "低压柜",
+        "低压配电柜",
+        "GCS",
+        "GCK",
+        "GGD",
+        "MNS",
+        "低压抽屉柜",
+        "低压固定柜",
+        "动力柜",
+        "配电柜"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "HV-L1-001",
+      "name": "真空断路器与保护装置数量匹配",
+      "description": "每台真空断路器应配置1台微机保护装置/继电保护",
+      "category": "HV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "quantity_ratio",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73",
+          "ZN85"
+        ],
+        "exclude_keywords": []
+      },
+      "target": {
+        "keywords": [
+          "微机保护",
+          "继电保护",
+          "保护装置",
+          "保护测控",
+          "综合保护",
+          "RCS",
+          "NSR"
+        ],
+        "api_types": [
+          "保护装置与其他"
+        ]
+      },
+      "ratio": 1,
+      "ratio_description": "1:1",
+      "tolerance": 0,
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L1-002",
+      "name": "真空断路器与电流互感器数量匹配",
+      "description": "每台真空断路器应配置2~3只电流互感器(保护+计量)",
+      "category": "HV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "quantity_ratio",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73",
+          "ZN85"
+        ],
+        "exclude_keywords": []
+      },
+      "target": {
+        "keywords": [
+          "电流互感器",
+          "互感器",
+          "CT",
+          "LZZBJ",
+          "LAJ",
+          "LMZ"
+        ],
+        "api_types": [
+          "电流互感器"
+        ],
+        "exclude_keywords": [
+          "电压互感器",
+          "PT",
+          "零序互感器"
+        ]
+      },
+      "ratio": 2,
+      "ratio_description": "1:2(最少)",
+      "tolerance": 1,
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L1-003",
+      "name": "PT与PT一次侧熔断器匹配",
+      "description": "每台电压互感器(PT)应配置一次侧熔断器保护，1:3",
+      "category": "HV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "quantity_ratio",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "电压互感器",
+          "PT",
+          "JDZ",
+          "JDZX",
+          "JDJ"
+        ],
+        "api_types": [
+          "电压互感器"
+        ],
+        "exclude_keywords": [
+          "电流互感器"
+        ]
+      },
+      "target": {
+        "keywords": [
+          "高压熔断器",
+          "熔断器",
+          "熔丝",
+          "XRNT",
+          "RN",
+          "限流熔断器"
+        ],
+        "exclude_keywords": [
+          "后备保护",
+          "低压熔断器",
+          "RT"
+        ]
+      },
+      "ratio": 1,
+      "ratio_description": "1:1",
+      "tolerance": 0,
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L1-004",
+      "name": "馈线柜接地开关配置",
+      "description": "有真空断路器的馈线柜应配置接地开关，1:1",
+      "category": "HV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "accessory_check",
+      "enabled": true,
+      "severity": "warning",
+      "trigger": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73",
+          "ZN85"
+        ]
+      },
+      "required_accessories": [
+        {
+          "name": "接地开关",
+          "keywords": [
+            "接地开关",
+            "接地刀闸",
+            "JN15",
+            "EK6",
+            "接地"
+          ],
+          "quantity": 1,
+          "per_trigger": false,
+          "match_mode": "default"
+        }
+      ],
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L1-005",
+      "name": "PT柜避雷器配置",
+      "description": "有PT的柜子应配置避雷器(过电压保护)，1:3",
+      "category": "HV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "accessory_check",
+      "enabled": true,
+      "severity": "warning",
+      "trigger": {
+        "keywords": [
+          "电压互感器",
+          "PT",
+          "JDZ",
+          "JDZX"
+        ]
+      },
+      "required_accessories": [
+        {
+          "name": "避雷器",
+          "keywords": [
+            "避雷器",
+            "氧化锌避雷器",
+            "HY5W",
+            "YH5W",
+            "MOA"
+          ],
+          "api_types": [
+            "避雷器"
+          ],
+          "quantity": 1,
+          "per_trigger": false,
+          "match_mode": "default"
+        }
+      ],
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L2-001",
+      "name": "断路器额定电流校验",
+      "description": "真空断路器额定电流≥回路需求电流(以断路器额定电流作为回路设计电流参考)",
+      "category": "HV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "param_comparison",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73"
+        ],
+        "extract_param": "rated_current",
+        "param_unit": "A",
+        "api_prop_keys": [
+          "额定电流",
+          "额定持续电流"
+        ]
+      },
+      "check_mode": "min_threshold",
+      "min_value": 400,
+      "check_description": "断路器额定电流应≥400A(高压馈线回路最低标准)",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L2-002",
+      "name": "断路器额定电压校验",
+      "description": "真空断路器额定电压应≥系统电压",
+      "category": "HV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "param_comparison",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73"
+        ],
+        "extract_param": "rated_voltage",
+        "param_unit": "kV",
+        "api_prop_keys": [
+          "额定电压"
+        ]
+      },
+      "check_mode": "min_threshold",
+      "min_value": 12,
+      "check_description": "断路器额定电压应≥12kV(10kV系统标准)",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L2-003",
+      "name": "断路器开断能力校验",
+      "description": "真空断路器额定开断电流应满足系统短路电流要求",
+      "category": "HV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "param_comparison",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73"
+        ],
+        "extract_param": "breaking_capacity",
+        "param_unit": "kA",
+        "api_prop_keys": [
+          "分断能力",
+          "额定极限短路分断能力",
+          "短路分断能力"
+        ]
+      },
+      "check_mode": "min_threshold",
+      "min_value": 20,
+      "check_description": "断路器开断能力应≥20kA(常规10kV系统要求)",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L2-004",
+      "name": "CT变比与断路器额定电流匹配",
+      "description": "电流互感器一次侧额定电流应≥断路器额定电流",
+      "category": "HV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "cross_item_param",
+      "enabled": true,
+      "severity": "warning",
+      "source_item": {
+        "keywords": [
+          "真空断路器",
+          "VCB",
+          "VS1",
+          "ZN63",
+          "ZN73"
+        ],
+        "extract_param": "rated_current",
+        "param_label": "断路器额定电流",
+        "api_prop_keys": [
+          "额定电流",
+          "额定持续电流"
+        ]
+      },
+      "target_item": {
+        "keywords": [
+          "电流互感器",
+          "CT",
+          "LZZBJ",
+          "LAJ"
+        ],
+        "api_types": [
+          "电流互感器"
+        ],
+        "exclude_keywords": [
+          "电压互感器",
+          "PT"
+        ],
+        "extract_param": "ct_primary_current",
+        "param_label": "CT一次侧电流",
+        "api_prop_keys": [
+          "一次电流",
+          "额定电流"
+        ]
+      },
+      "comparison": "target_gte_source",
+      "comparison_description": "CT一次侧额定电流 ≥ 断路器额定电流",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L2-005",
+      "name": "PT电压等级与系统电压匹配",
+      "description": "电压互感器额定电压应匹配系统电压等级",
+      "category": "HV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "param_comparison",
+      "enabled": true,
+      "severity": "warning",
+      "source": {
+        "keywords": [
+          "电压互感器",
+          "PT",
+          "JDZ",
+          "JDZX"
+        ],
+        "api_types": [
+          "电压互感器"
+        ],
+        "extract_param": "rated_voltage",
+        "param_unit": "kV",
+        "api_prop_keys": [
+          "额定电压"
+        ]
+      },
+      "check_mode": "min_threshold",
+      "min_value": 3,
+      "check_description": "PT额定电压应≥3kV(10kV系统用PT一般为10/0.1kV)",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L3-001",
+      "name": "保护功能完整性AI审查",
+      "description": "AI根据保护装置型号判断是否覆盖过流/速断/接地保护功能",
+      "category": "HV",
+      "layer": 3,
+      "layer_name": "经验规则",
+      "type": "ai_inference",
+      "enabled": true,
+      "severity": "info",
+      "trigger": {
+        "keywords": [
+          "微机保护",
+          "继电保护",
+          "保护装置",
+          "保护测控",
+          "RCS",
+          "NSR"
+        ],
+        "api_types": [
+          "保护装置与其他"
+        ]
+      },
+      "ai_prompt": "请根据以下微机保护装置的型号和参数，判断该装置是否覆盖高压馈线柜所需的核心保护功能:\n\n需要覆盖的功能:\n1. 过流保护(三段式过电流)\n2. 速断保护\n3. 接地/零序保护\n4. 重合闸(可选)\n\n保护装置信息:\n型号: {model}\n名称: {name}\nAPI识别参数: {api_params}\n\n请判断:\n- 该型号是否能覆盖以上保护功能？\n- 有哪些功能可能缺失？\n- 给出建议。\n\n请用JSON格式回答：{\"covered_functions\": [\"过流保护\",\"速断保护\",...], \"missing_functions\": [...], \"confidence\": 0.8, \"suggestion\": \"...\"}",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L3-002",
+      "name": "CT精度等级与用途匹配AI审查",
+      "description": "AI判断CT精度等级是否匹配保护/计量用途(保护CT建议10P/5P级，计量CT建议0.2S/0.5S级)",
+      "category": "HV",
+      "layer": 3,
+      "layer_name": "经验规则",
+      "type": "ai_inference",
+      "enabled": true,
+      "severity": "info",
+      "trigger": {
+        "keywords": [
+          "电流互感器",
+          "CT",
+          "LZZBJ",
+          "LAJ"
+        ],
+        "api_types": [
+          "电流互感器"
+        ]
+      },
+      "ai_prompt": "请根据这个高压柜的电流互感器(CT)配置情况，判断CT型号的精度等级是否合理:\n\n原则:\n- 保护用CT:准确级应为5P或10P，变比应与回路额定电流匹配\n- 计量用CT:准确级应为0.2S或0.5S级\n- 一个回路通常需要保护CT+计量CT\n\nCT信息:\n{items_info}\n\n柜内断路器额定电流: {breaker_current}A\n\n请用JSON格式回答：{\"assessment\": \"合理/需调整/信息不足\", \"issues\": [...], \"suggestion\": \"...\", \"confidence\": 0.7}",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "HV-L3-003",
+      "name": "高压柜BOM整体合理性AI审查",
+      "description": "AI对整柜BOM进行整体合理性审查，发现遗漏或异常配置",
+      "category": "HV",
+      "layer": 3,
+      "layer_name": "经验规则",
+      "type": "ai_review",
+      "enabled": true,
+      "severity": "info",
+      "ai_prompt": "你是一个高压开关柜BOM校验专家。请审查以下高压柜的BOM清单，判断元件配置是否合理完整。\n\n柜号: {cabinet_id}\n柜名: {cabinet_name}\n柜型: {cabinet_model}\n\nBOM清单:\n{bom_list}\n\n请从以下角度审查:\n1. 一次设备是否齐全(断路器/隔离开关/接地开关/CT/PT/避雷器)\n2. 二次设备是否齐全(保护装置/仪表/信号灯等)\n3. 是否有明显遗漏的标准配置\n4. 是否有不合理的数量搭配\n5. 元件规格参数是否匹配\n\n请用JSON格式回答：{\"overall_assessment\": \"合理/有问题/需确认\", \"issues\": [{\"item\": \"...\", \"problem\": \"...\", \"suggestion\": \"...\"}], \"missing_items\": [\"...\"], \"confidence\": 0.7}",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L1-001",
+      "name": "断路器与互感器数量匹配",
+      "description": "断路器与互感器数量匹配，一般为1:3（每台断路器配3只电流互感器）",
+      "category": "LV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "quantity_ratio",
+      "enabled": true,
+      "severity": "error",
+      "source": {
+        "keywords": [
+          "断路器",
+          "框架断路器",
+          "塑壳断路器",
+          "空气断路器",
+          "ACB",
+          "MCCB"
+        ],
+        "exclude_keywords": [
+          "小型断路器",
+          "微型断路器",
+          "MCB"
+        ]
+      },
+      "target": {
+        "keywords": [
+          "电流互感器",
+          "互感器",
+          "CT"
+        ],
+        "exclude_keywords": [
+          "电压互感器"
+        ]
+      },
+      "ratio": 3,
+      "ratio_description": "1:3",
+      "tolerance": 0,
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L1-002",
+      "name": "多功能仪表与互感器数量匹配",
+      "description": "多功能仪表与互感器数量匹配，一般为1:3",
+      "category": "LV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "quantity_ratio",
+      "enabled": true,
+      "severity": "warning",
+      "source": {
+        "keywords": [
+          "多功能仪表",
+          "多功能电力仪表",
+          "多功能表",
+          "网络仪表",
+          "智能仪表"
+        ]
+      },
+      "target": {
+        "keywords": [
+          "电流互感器",
+          "互感器",
+          "CT"
+        ],
+        "exclude_keywords": [
+          "电压互感器"
+        ]
+      },
+      "ratio": 3,
+      "ratio_description": "1:3",
+      "tolerance": 0,
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L1-003",
+      "name": "框架断路器配置指示灯和按钮",
+      "description": "框架断路器配置3个指示灯和2个按钮",
+      "category": "LV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "accessory_check",
+      "enabled": true,
+      "severity": "error",
+      "trigger": {
+        "keywords": [
+          "框架断路器",
+          "万能断路器",
+          "ACB"
+        ]
+      },
+      "required_accessories": [
+        {
+          "name": "指示灯",
+          "keywords": [
+            "指示灯",
+            "信号灯"
+          ],
+          "quantity": 3,
+          "per_trigger": true
+        },
+        {
+          "name": "按钮",
+          "keywords": [
+            "按钮",
+            "按钮开关"
+          ],
+          "quantity": 2,
+          "per_trigger": true
+        }
+      ],
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L1-004",
+      "name": "固定分隔柜塑壳断路器插入式套件",
+      "description": "固定分隔柜内塑壳断路器均需配置1套插入式套件",
+      "category": "LV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "conditional_accessory",
+      "enabled": true,
+      "severity": "warning",
+      "condition": {
+        "cabinet_type_keywords": [
+          "固定分隔柜",
+          "GCS",
+          "GCK"
+        ],
+        "cabinet_type_field": "箱柜型号"
+      },
+      "trigger": {
+        "keywords": [
+          "塑壳断路器",
+          "塑壳开关",
+          "MCCB"
+        ]
+      },
+      "required_accessories": [
+        {
+          "name": "插入式套件",
+          "keywords": [
+            "插入式套件",
+            "插入式",
+            "抽出式套件"
+          ],
+          "quantity": 1,
+          "per_trigger": true
+        }
+      ],
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L1-005",
+      "name": "浪涌保护器后备保护配置",
+      "description": "浪涌保护器配置1台后备保护器（或断路器/熔断器）",
+      "category": "LV",
+      "layer": 1,
+      "layer_name": "基础规则",
+      "type": "accessory_check",
+      "enabled": true,
+      "severity": "warning",
+      "trigger": {
+        "keywords": [
+          "浪涌保护器",
+          "SPD",
+          "电涌保护",
+          "防雷器",
+          "浪涌"
+        ]
+      },
+      "required_accessories": [
+        {
+          "name": "后备保护",
+          "keywords": [
+            "后备保护",
+            "后备断路器",
+            "熔断器",
+            "保险丝"
+          ],
+          "alternative_keywords_groups": [
+            [
+              "后备保护器"
+            ],
+            [
+              "断路器"
+            ],
+            [
+              "熔断器",
+              "保险丝",
+              "熔丝"
+            ]
+          ],
+          "quantity": 1,
+          "per_trigger": true,
+          "match_mode": "any_group"
+        }
+      ],
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L2-001",
+      "name": "铜排载流量校验",
+      "description": "铜排载流量不小于框架断路器额定电流",
+      "category": "LV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "cross_item_param",
+      "enabled": true,
+      "severity": "error",
+      "source_item": {
+        "keywords": [
+          "框架断路器",
+          "万能断路器",
+          "ACB"
+        ],
+        "extract_param": "rated_current",
+        "param_label": "断路器额定电流",
+        "api_prop_keys": [
+          "额定电流",
+          "额定持续电流",
+          "壳架电流"
+        ]
+      },
+      "target_item": {
+        "keywords": [
+          "铜排",
+          "母排",
+          "TMY",
+          "铜母排"
+        ],
+        "extract_param": "carrying_capacity",
+        "param_label": "铜排载流量",
+        "use_lookup_table": true,
+        "lookup_table_key": "copper_carrying_capacity_table"
+      },
+      "comparison": "target_gte_source",
+      "comparison_description": "铜排载流量 ≥ 断路器额定电流",
+      "copper_carrying_capacity_table": {
+        "description": "常用TMY铜排载流量对照表（A）",
+        "specs": {
+          "15×3": 170,
+          "20×3": 220,
+          "25×3": 275,
+          "30×3": 310,
+          "25×4": 340,
+          "30×4": 380,
+          "40×4": 475,
+          "50×5": 625,
+          "60×5": 700,
+          "60×6": 810,
+          "80×6": 950,
+          "80×8": 1100,
+          "100×6": 1200,
+          "100×8": 1350,
+          "100×10": 1500,
+          "120×10": 1700,
+          "125×10": 1750,
+          "150×10": 1950,
+          "60×6*2": 1380,
+          "80×6*2": 1620,
+          "80×8*2": 1870,
+          "100×6*2": 2040,
+          "100×8*2": 2295,
+          "100×10*2": 2550,
+          "120×10*2": 2890,
+          "125×10*2": 2975,
+          "150×10*2": 3315
+        }
+      },
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L2-002",
+      "name": "CT变比与回路电流匹配",
+      "description": "电流互感器一次侧额定电流应≥断路器额定电流",
+      "category": "LV",
+      "layer": 2,
+      "layer_name": "工程规则",
+      "type": "cross_item_param",
+      "enabled": true,
+      "severity": "warning",
+      "source_item": {
+        "keywords": [
+          "断路器",
+          "框架断路器",
+          "塑壳断路器",
+          "ACB",
+          "MCCB"
+        ],
+        "exclude_keywords": [
+          "小型断路器",
+          "微型断路器",
+          "MCB"
+        ],
+        "extract_param": "rated_current",
+        "param_label": "断路器额定电流",
+        "api_prop_keys": [
+          "额定电流",
+          "额定持续电流"
+        ]
+      },
+      "target_item": {
+        "keywords": [
+          "电流互感器",
+          "互感器",
+          "CT"
+        ],
+        "exclude_keywords": [
+          "电压互感器"
+        ],
+        "extract_param": "ct_primary_current",
+        "param_label": "CT一次侧电流",
+        "api_prop_keys": [
+          "一次电流",
+          "额定电流"
+        ]
+      },
+      "comparison": "target_gte_source",
+      "comparison_description": "CT一次侧额定电流 ≥ 断路器额定电流",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L3-001",
+      "name": "大电流回路铜排规格推荐",
+      "description": "AI根据断路器电流等级推荐合适的铜排规格",
+      "category": "LV",
+      "layer": 3,
+      "layer_name": "经验规则",
+      "type": "ai_inference",
+      "enabled": true,
+      "severity": "info",
+      "trigger": {
+        "keywords": [
+          "框架断路器",
+          "万能断路器",
+          "ACB"
+        ]
+      },
+      "ai_prompt": "你是低压配电柜BOM校验专家。请根据以下信息判断铜排配置是否合理:\n\n断路器信息: {trigger_info}\n铜排信息: {related_items}\n\n常规经验:\n- 630A及以下: 建议60×6或80×6\n- 800A: 建议80×8\n- 1000A: 建议100×8\n- 1250A: 建议100×10\n- 1600A: 建议100×10×2或120×10×2\n- 2000A: 建议125×10×2\n- 2500A: 建议150×10×2\n- 3200A: 建议150×10×3\n\n请用JSON格式回答：{\"assessment\": \"合理/偏小/偏大/缺失\", \"recommended_spec\": \"...\", \"suggestion\": \"...\", \"confidence\": 0.8}",
+      "check_scope": "per_cabinet"
+    },
+    {
+      "id": "LV-L3-002",
+      "name": "低压柜BOM整体合理性AI审查",
+      "description": "AI对整柜低压BOM进行整体合理性审查",
+      "category": "LV",
+      "layer": 3,
+      "layer_name": "经验规则",
+      "type": "ai_review",
+      "enabled": true,
+      "severity": "info",
+      "ai_prompt": "你是一个低压配电柜BOM校验专家。请审查以下低压柜的BOM清单，判断元件配置是否合理完整。\n\n柜号: {cabinet_id}\n柜名: {cabinet_name}\n柜型: {cabinet_model}\n\nBOM清单:\n{bom_list}\n\n请从以下角度审查:\n1. 主回路设备(断路器/CT/铜排)是否齐全\n2. 二次设备(仪表/指示灯/按钮)是否齐全\n3. 保护器件(SPD/后备保护)是否配置\n4. 是否有明显遗漏的标准配置\n5. 数量搭配是否合理\n6. 大电流回路铜排规格是否匹配\n\n请用JSON格式回答：{\"overall_assessment\": \"合理/有问题/需确认\", \"issues\": [{\"item\": \"...\", \"problem\": \"...\", \"suggestion\": \"...\"}], \"missing_items\": [\"...\"], \"confidence\": 0.7}",
+      "check_scope": "per_cabinet"
+    }
+  ]
+}

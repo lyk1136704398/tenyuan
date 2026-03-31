@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>自动检点系统</title>
+    <!-- Vue 2 -->
+    <script src="static/js/vue.min.js"></script>
+    <!-- 样式 -->
+    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="static/css/checklist.css">
+    <link rel="stylesheet" href="static/css/message.css">
+    <!-- 消息组件 -->
+    <script src="static/js/message.js"></script>
+</head>
+<body>
+    <div id="app" class="checklist-container">
+        <!-- 返回链接 -->
+        <a href="/easydata/" class="back-link">← 返回主页</a>
+        
+        <!-- 页面标题 -->
+        <div class="page-header">
+            <h1>📋 自动检点系统</h1>
+            <p>上传检点表和BOM表，自动进行检点校验</p>
+        </div>
+        
+        <!-- 文件上传区域 -->
+        <div class="upload-section">
+            <!-- 检点表上传 -->
+            <div class="upload-box">
+                <h3><span class="icon">📝</span> 检点表</h3>
+                <div class="file-drop-zone" 
+                     :class="{ dragover: checklistDragover }"
+                     @click="triggerChecklistUpload"
+                     @dragover.prevent="checklistDragover = true"
+                     @dragleave="checklistDragover = false"
+                     @drop.prevent="handleChecklistDrop">
+                    <div class="upload-icon">📋</div>
+                    <div>点击或拖拽上传检点表</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 8px;">支持 .xlsx .xls 格式</div>
+                </div>
+                <input type="file" ref="checklistInput" accept=".xlsx,.xls" @change="handleChecklistSelect" style="display:none">
+                
+                <div v-if="checklistFile" class="file-info">
+                    <span class="file-name">✓ {{ checklistFile.name }}</span>
+                    <button class="btn btn-sm btn-gray" @click="removeChecklist">移除</button>
+                </div>
+                
+                <div v-if="checklistSheets.length > 1" class="sheet-select">
+                    <label>选择工作表:</label>
+                    <select v-model="selectedChecklistSheet">
+                        <option v-for="sheet in checklistSheets" :key="sheet" :value="sheet">{{ sheet }}</option>
+                    </select>
+                </div>
+                
+                <!-- 检点表预览 -->
+                <div v-if="checklistPreview" class="preview-section">
+                    <div style="font-size: 13px; color: #666; margin-bottom: 8px;">
+                        预览 (共 {{ checklistPreview.row_count }} 行)
+                    </div>
+                    <div class="preview-table-wrapper">
+                        <table class="preview-table">
+                            <tr v-for="(row, idx) in checklistPreview.rows.slice(0, 10)" :key="idx">
+                                <td v-for="(cell, cidx) in row" :key="cidx">{{ cell }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- BOM表上传 -->
+            <div class="upload-box">
+                <h3><span class="icon">📦</span> BOM表</h3>
+                <div class="file-drop-zone"
+                     :class="{ dragover: bomDragover }"
+                     @click="triggerBomUpload"
+                     @dragover.prevent="bomDragover = true"
+                     @dragleave="bomDragover = false"
+                     @drop.prevent="handleBomDrop">
+                    <div class="upload-icon">📊</div>
+                    <div>点击或拖拽上传BOM表</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 8px;">支持 .xlsx .xls 格式</div>
+                </div>
+                <input type="file" ref="bomInput" accept=".xlsx,.xls" @change="handleBomSelect" style="display:none">
+                
+                <div v-if="bomFile" class="file-info">
+                    <span class="file-name">✓ {{ bomFile.name }}</span>
+                    <button class="btn btn-sm btn-gray" @click="removeBom">移除</button>
+                </div>
+                
+                <div v-if="bomSheets.length > 1" class="sheet-select">
+                    <label>选择工作表:</label>
+                    <select v-model="selectedBomSheet">
+                        <option v-for="sheet in bomSheets" :key="sheet" :value="sheet">{{ sheet }}</option>
+                    </select>
+                </div>
+                
+                <!-- BOM表预览 -->
+                <div v-if="bomPreview" class="preview-section">
+                    <div style="font-size: 13px; color: #666; margin-bottom: 8px;">
+                        预览 (共 {{ bomPreview.row_count }} 行, {{ bomPreview.col_count }} 列)
+                    </div>
+                    <div class="preview-table-wrapper">
+                        <table class="preview-table">
+                            <tr v-for="(row, idx) in bomPreview.rows.slice(0, 10)" :key="idx">
+                                <td v-for="(cell, cidx) in row.slice(0, 12)" :key="cidx">{{ cell }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- LLM配置区域 -->
+        <div class="upload-box" style="margin-bottom: 20px;">
+            <h3><span class="icon">🤖</span> AI增强模式（可选）</h3>
+            <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" v-model="useLLM" style="width: 16px; height: 16px;">
+                    <span>启用通义千问AI增强</span>
+                </label>
+                <div v-if="useLLM" style="flex: 1; min-width: 300px;">
+                    <input type="password" v-model="llmApiKey" 
+                           placeholder="输入通义千问API Key（或通过环境变量DASHSCOPE_API_KEY设置）"
+                           style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px;">
+                </div>
+            </div>
+            <p style="font-size: 12px; color: #888; margin-top: 8px;">
+                💡 启用AI后可更准确理解复杂检点规则语义，首次使用会有API调用成本
+            </p>
+        </div>
+        
+        <!-- 执行按钮 -->
+        <div class="action-section">
+            <button class="btn btn-primary btn-large" 
+                    :disabled="!canExecute"
+                    @click="executeChecklist">
+                🚀 开始检点
+            </button>
+            <p v-if="!canExecute" style="color: #999; font-size: 13px; margin-top: 8px;">
+                请先上传检点表和BOM表
+            </p>
+        </div>
+        
+        <!-- 结果展示 -->
+        <div v-if="checkResult" class="result-section">
+            <div class="result-header">
+                <h3>📊 检点结果</h3>
+                <button class="btn btn-primary" @click="downloadReport">
+                    📥 下载报告
+                </button>
+            </div>
+            
+            <!-- 统计卡片 -->
+            <div class="stats-cards">
+                <div class="stat-card total">
+                    <div class="number">{{ checkResult.total }}</div>
+                    <div class="label">检点项总数</div>
+                </div>
+                <div class="stat-card pass">
+                    <div class="number">{{ checkResult.passed }}</div>
+                    <div class="label">通过</div>
+                </div>
+                <div class="stat-card fail">
+                    <div class="number">{{ checkResult.failed }}</div>
+                    <div class="label">失败</div>
+                </div>
+                <div class="stat-card warn">
+                    <div class="number">{{ checkResult.warned }}</div>
+                    <div class="label">警告</div>
+                </div>
+            </div>
+            
+            <!-- Tab切换 -->
+            <div class="tab-buttons">
+                <button class="tab-btn" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">
+                    全部 ({{ checkResult.total }})
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'fail' }" @click="activeTab = 'fail'">
+                    失败 ({{ checkResult.failed }})
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'warn' }" @click="activeTab = 'warn'">
+                    警告 ({{ checkResult.warned }})
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'pass' }" @click="activeTab = 'pass'">
+                    通过 ({{ checkResult.passed }})
+                </button>
+            </div>
+            
+            <!-- 结果表格 -->
+            <table class="result-table">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">序号</th>
+                        <th style="width: 200px;">检点项</th>
+                        <th>检查内容</th>
+                        <th style="width: 100px;">状态</th>
+                        <th style="width: 250px;">结果说明</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in filteredResults" :key="item.rule_id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>{{ item.rule_name }}</td>
+                        <td>{{ getRuleContent(item.rule_id) }}</td>
+                        <td>
+                            <span class="status-badge" :class="item.status">
+                                {{ getStatusText(item.status) }}
+                            </span>
+                        </td>
+                        <td>{{ item.message }}</td>
+                    </tr>
+                    <tr v-if="filteredResults.length === 0">
+                        <td colspan="5" style="text-align: center; color: #999; padding: 40px;">
+                            暂无数据
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- 空状态 -->
+        <div v-else class="result-section">
+            <div class="empty-state">
+                <div class="icon">📋</div>
+                <div>上传检点表和BOM表后，点击"开始检点"查看结果</div>
+            </div>
+        </div>
+        
+        <!-- 加载中 -->
+        <div v-if="loading" class="loading-overlay">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">正在执行检点，请稍候...</div>
+        </div>
+    </div>
+    
+    <!-- 工具函数 -->
+    <script src="static/js/checklist-utils.js"></script>
+    <!-- API模块 -->
+    <script src="static/js/checklist-api.js"></script>
+    <!-- Vue应用 -->
+    <script src="static/js/checklist-app.js"></script>
+</body>
+</html>

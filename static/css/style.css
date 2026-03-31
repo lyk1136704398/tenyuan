@@ -1,0 +1,1434 @@
+ /* Excel Mapper AI - 样式文件 */
+
+* {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background: #f5f5f5;
+    min-height: 100vh;
+    overflow-y: hidden;
+}
+
+/* ==================== 页面标题 ==================== */
+.page-header {
+    text-align: center;
+    padding: 12px 0 8px;
+}
+
+.page-title {
+    margin: 0;
+    padding: 0 0 10px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #333;
+    background: -webkit-gradient(linear, left top, right top, 
+        from(hsla(0,0%,100%,0)), 
+        color-stop(42%, #b7422a), 
+        color-stop(43%, hsla(0,1%,70%,0)), 
+        color-stop(50%, hsla(0,1%,65%,0)), 
+        color-stop(57%, hsla(0,1%,70%,0)), 
+        color-stop(58%, #b7422a), 
+        color-stop(90%, hsla(0,3%,93%,.3)), 
+        to(hsla(0,0%,100%,0)));
+    background: linear-gradient(to right, 
+        hsla(0,0%,100%,0) 0%, 
+        #b7422a 42%, 
+        hsla(0,1%,70%,0) 43%, 
+        hsla(0,1%,65%,0) 50%, 
+        hsla(0,1%,70%,0) 57%, 
+        #b7422a 58%, 
+        hsla(0,3%,93%,.3) 90%, 
+        hsla(0,0%,100%,0) 100%);
+    background-repeat: repeat-x;
+    background-position: 0 bottom;
+    background-size: 100% 2px;
+}
+
+/* ==================== 主页面样式 ==================== */
+.main-page {
+    padding: 10px 40px;
+    height: 100%;
+}
+
+/* 横向布局 */
+.home-layout {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    margin-top: 12px;
+    max-width: 860px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.home-left {
+    flex: 1;
+    margin-right: 20px;
+    min-width: 0;
+    max-width: 600px;
+}
+
+.home-right {
+    width: 240px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.upload-area {
+    border: 2px dashed #ccc;
+    border-radius: 8px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    height: 150px;
+    background: white;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.upload-area.has-file {
+    border-style: solid;
+    border-color: #4CAF50;
+    background: #f9fff9;
+    cursor: default;
+    padding: 40px 20px;
+    height: 150px;
+}
+
+.upload-area:not(.has-file):hover, .upload-area.dragover {
+    border-color: #4CAF50;
+    background: #e8f5e9;
+}
+
+/* 文件显示 */
+.file-display {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 15px 10px;
+}
+
+.file-icon {
+    font-size: 28px;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.file-name {
+    flex: 1;
+    font-weight: bold;
+    color: #2e7d32;
+    font-size: 14px;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.btn-remove {
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: #bdbdbd;
+    color: white;
+    border-radius: 50%;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-left: 10px;
+    transition: background 0.2s;
+    line-height: 1;
+    padding: 0;
+    text-indent: 0;
+}
+
+.btn-remove:hover {
+    background: #9e9e9e;
+}
+
+/* 横向操作按钮 */
+.action-buttons-h {
+    display: flex;
+    flex-direction: column;
+}
+
+.action-buttons-h > *:first-child {
+    margin-bottom: 8px;
+}
+
+.action-btn-h {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: white;
+}
+
+.action-btn-h:hover {
+    border-color: #4CAF50;
+    background: #f5f5f5;
+}
+
+.action-btn-h.active {
+    border-color: #4CAF50;
+    background: #e8f5e9;
+    box-shadow: 0 2px 8px rgba(76, 175, 80, 0.3);
+}
+
+.action-btn-h.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.action-icon {
+    font-size: 20px;
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.action-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1;
+}
+
+.action-text {
+    font-weight: bold;
+    font-size: 14px;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.action-desc {
+    font-size: 11px;
+    color: #666;
+    display: block;
+    line-height: 1.3;
+}
+
+/* 快速转换配置选择（全宽，与上方对齐） */
+.config-select-full {
+    margin-top: 6px;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 860px;
+    padding: 9px 18px;
+    background: #f5f9fd;
+    border-radius: 8px;
+    border: 1px solid #c2d5e8;
+}
+
+.config-select-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 7px;
+}
+
+/* 管理配置按钮（小型） */
+.btn-manage-config {
+    padding: 3px 9px;
+    font-size: 11px;
+    border: 1px solid #c2d5e8;
+    background: white;
+    color: #4a74a8;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-manage-config:hover {
+    background: #e6f0f8;
+    border-color: #4a74a8;
+    color: #2c3d52;
+}
+
+.config-select {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    height: 34px;
+    padding: 5px 8px;
+    border: 1px solid #c2d5e8;
+    border-radius: 6px;
+    font-size: 12px;
+    background: white;
+    outline: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: border-color 0.2s;
+}
+
+.config-select option {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-height: 18px;
+    line-height: 1.15;
+    padding: 1px 6px;
+}
+
+.config-select:focus {
+    border-color: #4a74a8;
+    box-shadow: 0 0 0 2px rgba(74, 116, 168, 0.12);
+}
+
+.config-select-actions {
+    margin-top: 8px;
+    display: flex;
+    margin-left: -5px;
+}
+
+.config-select-actions > * {
+    margin-left: 5px;
+}
+
+/* 功能说明区域（始终显示） */
+.feature-info-wrapper {
+    margin-top: 6px;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 860px;
+    padding: 9px 18px 12px;
+    background: #f5f9fd;
+    border-radius: 8px;
+    border: 1px solid #c2d5e8;
+}
+
+.feature-info-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid #c2d5e8;
+}
+
+.feature-info-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #2c3d52;
+}
+
+.feature-info-title .fa {
+    color: #4CAF50;
+    margin-right: 4px;
+}
+
+/* ===== 纵向步骤列表布局 ===== */
+.feature-steps-v {
+    display: flex;
+    flex-direction: column;
+}
+
+.step-item-v {
+    display: flex;
+    align-items: flex-start;
+    padding: 7px 0;
+    position: relative;
+}
+
+/* 竖向连接线（最后一项不显示） */
+.step-item-v:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 28px;
+    bottom: -7px;
+    width: 1px;
+    background: #b5ccdf;
+}
+
+.step-item-v:not(:last-child) {
+    padding-bottom: 7px;
+}
+
+.step-badge {
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    text-align: center;
+    border-radius: 50%;
+    background: #4CAF50;
+    border: none;
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    flex-shrink: 0;
+    margin-top: 1px;
+    margin-right: 12px;
+}
+
+.step-content-v {
+    flex: 1;
+    min-width: 0;
+}
+
+.step-title-v {
+    font-size: 13px;
+    font-weight: bold;
+    color: #2c3d52;
+    margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+}
+
+.step-title-v .fa {
+    color: #4CAF50;
+    font-size: 12px;
+    margin-right: 5px;
+}
+
+.step-desc-v {
+    font-size: 12px;
+    color: #555;
+    line-height: 1.7;
+    padding-left: 1px;
+}
+
+.step-sub-line {
+    display: block;
+    position: relative;
+    padding-left: 12px;
+}
+
+.step-sub-line::before {
+    content: '·';
+    position: absolute;
+    left: 2px;
+    color: #4CAF50;
+    font-weight: bold;
+}
+
+/* 旧样式兼容保留 */
+.feature-steps {
+    display: flex;
+    flex-direction: column;
+}
+
+.step-item-info {
+    display: flex;
+    align-items: flex-start;
+    padding: 8px 0;
+}
+
+.step-item-info + .step-item-info {
+    border-top: 1px dashed #e8eaed;
+}
+
+.step-num {
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+    text-align: center;
+    border-radius: 50%;
+    background: #e8eaed;
+    color: #888;
+    font-size: 11px;
+    font-weight: bold;
+    flex-shrink: 0;
+    margin-right: 12px;
+    margin-top: 0;
+}
+
+.step-text {
+    font-size: 13px;
+    color: #555;
+    line-height: 1.4;
+    display: flex;
+    align-items: flex-start;
+    flex: 1;
+}
+
+.step-label {
+    font-weight: bold;
+    color: #333;
+    flex-shrink: 0;
+    width: 90px;
+    text-align: justify;
+    text-align-last: justify;
+}
+
+.step-sep {
+    margin: 0 8px;
+    color: #d1d5db;
+    flex-shrink: 0;
+}
+
+.step-detail {
+    color: #666;
+    flex: 1;
+    margin-top: 0;
+}
+
+.upload-icon {
+    font-size: 36px;
+    margin-bottom: 8px;
+}
+
+/* ==================== 按钮样式 ==================== */
+.btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    transition: all 0.3s;
+}
+
+.btn-primary { background: #4CAF50; color: white; }
+.btn-primary:hover { background: #45a049; }
+.btn-secondary { background: #2196F3; color: white; }
+.btn-secondary:hover { background: #1976D2; }
+.btn-info { background: #17a2b8; color: white; }
+.btn-info:hover { background: #138496; }
+.btn-danger { background: #f44336; color: white; }
+.btn-danger:hover { background: #d32f2f; }
+.btn-warning { background: #ff9800; color: white; }
+.btn-warning:hover { background: #f57c00; }
+.btn-gray { background: #9e9e9e; color: white; }
+.btn-gray:hover { background: #757575; }
+.btn-ai { background: #2a9d8f; color: white; }
+.btn-ai:hover { background: #21867a; }
+.btn-ai:disabled { background: #9fd8d1; cursor: not-allowed; }
+.btn:disabled { background: #ccc; cursor: not-allowed; }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-lg { padding: 14px 32px; font-size: 16px; }
+
+/* ==================== 配置选择 ==================== */
+.config-select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+/* ==================== 结果提示 ==================== */
+.result {
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.result.success { background: #e8f5e9; color: #2e7d32; }
+.result.error { background: #ffebee; color: #c62828; }
+.result.processing { background: #e3f2fd; color: #1565c0; }
+
+/* ==================== 配置向导页面 ==================== */
+.wizard-page {
+    display: flex;
+    flex-direction: column;
+    height: 99.7vh;
+    background: #f5f5f5;
+}
+
+/* 顶部步骤条 */
+.wizard-header {
+    background: white;
+    padding: 15px 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.steps-bar {
+    display: flex;
+    align-items: center;
+}
+
+.step-item {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    padding: 8px 16px;
+    border-radius: 20px;
+    transition: all 0.3s;
+}
+
+.step-item:hover {
+    background: #f5f5f5;
+}
+
+.step-item.active {
+    background: #e8f5e9;
+}
+
+.step-item.completed {
+    background: #f1f8e9;
+}
+
+.step-number {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #ddd;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 13px;
+    margin-right: 8px;
+}
+
+.step-item.active .step-number,
+.step-item.completed .step-number {
+    background: #4CAF50;
+}
+
+.step-title {
+    font-weight: 500;
+    font-size: 13px;
+    color: #333;
+}
+
+.step-item.active .step-title {
+    color: #2e7d32;
+    font-weight: bold;
+}
+
+.step-connector {
+    width: 30px;
+    height: 2px;
+    background: #ddd;
+    margin: 0 5px;
+}
+
+.step-connector.completed {
+    background: #4CAF50;
+}
+
+.header-actions {
+    margin-top: 15px;
+    display: flex;
+    margin-left: -8px;
+}
+
+.header-actions > * {
+    margin-left: 8px;
+}
+
+/* ==================== 主内容区 ==================== */
+.wizard-body {
+    flex: 1;
+    display: flex;
+    padding: 15px;
+    margin-left: -15px;
+    overflow: hidden;
+}
+
+.wizard-body > * {
+    margin-left: 15px;
+}
+
+/* 左侧匹配信息面板 */
+.match-panel {
+    width: 240px;
+    min-width: 240px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.match-panel-header {
+    padding: 12px 15px;
+    background: #4CAF50;
+    color: white;
+    font-weight: bold;
+}
+
+.match-panel-content {
+    flex: 1;
+    padding: 15px;
+    overflow-y: auto;
+}
+
+.match-section {
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.match-section.active-target {
+    background: #f0f7ff;
+    border-radius: 8px;
+    padding: 12px;
+    margin: -5px -5px 15px -5px;
+    border: 2px solid #1976d2;
+    border-bottom: 2px solid #1976d2;
+}
+
+.match-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+.match-section:last-child.active-target {
+    border-bottom: 2px solid #1976d2;
+}
+
+.match-label {
+    font-size: 12px;
+    color: #666;
+    margin-bottom: 5px;
+}
+
+.match-value {
+    font-size: 13px;
+    color: #333;
+    background: #f5f5f5;
+    padding: 8px 10px;
+    border-radius: 4px;
+    word-break: break-all;
+}
+
+.match-value.empty {
+    color: #999;
+    font-style: italic;
+}
+
+.match-value.highlight {
+    background: #e3f2fd;
+    color: #1565c0;
+}
+
+.match-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.match-list > * {
+    margin-top: 6px;
+}
+
+.match-list > *:first-child {
+    margin-top: 0;
+}
+
+.match-list-item {
+    font-size: 13px;
+    color: #333;
+    background: #f5f5f5;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border-left: 3px solid #4CAF50;
+}
+
+/* 右侧表格面板 */
+.table-panel {
+    flex: 1;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.table-panel-header {
+    padding: 12px 15px;
+    background: #f5f5f5;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.table-panel-header h4 {
+    margin: 0;
+    font-size: 14px;
+}
+
+/* Sheet 标签栏 */
+.sheet-tabs {
+    display: flex;
+    padding: 0 12px;
+    background: #f5f5f5;
+    border-bottom: 1px solid #ddd;
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.sheet-tab {
+    padding: 8px 16px;
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    color: #666;
+    white-space: nowrap;
+    transition: all 0.2s;
+    user-select: none;
+}
+
+.sheet-tab:hover {
+    background: #eee;
+    color: #333;
+}
+
+.sheet-tab.active {
+    color: #2e7d32;
+    font-weight: bold;
+    border-bottom-color: #4CAF50;
+    background: white;
+}
+
+.sheet-tab.baseline {
+    color: #1565c0;
+}
+
+.sheet-tab-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 5px;
+    border-radius: 10px;
+    background: #dbe9ff;
+    color: #1565c0;
+    font-size: 10px;
+    line-height: 1.4;
+    vertical-align: middle;
+}
+
+.sheet-baseline-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #f7faff;
+    border-bottom: 1px solid #d9e5f3;
+    flex-shrink: 0;
+}
+
+.sheet-baseline-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.sheet-baseline-label {
+    font-size: 12px;
+    color: #666;
+}
+
+.sheet-baseline-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #2f5fb3;
+}
+
+.sheet-baseline-hint,
+.sheet-baseline-status {
+    font-size: 12px;
+    color: #6b7b8f;
+}
+
+.table-panel-content {
+    flex: 1;
+    overflow: auto;
+    /* 让横向滚动条始终可见在容器底部 */
+    position: relative;
+}
+
+/* ==================== 固定操作按钮栏 ==================== */
+.fixed-action-bar {
+    background: white;
+    padding: 10px 20px;
+    box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.fixed-action-bar .btn {
+    padding: 6px 14px;
+    font-size: 13px;
+}
+
+.action-bar-left {
+    display: flex;
+    align-items: center;
+    margin-left: -12px;
+}
+
+.action-bar-left > * {
+    margin-left: 12px;
+}
+
+.action-bar-right {
+    display: flex;
+    align-items: center;
+    margin-left: -8px;
+}
+
+.action-bar-right > * {
+    margin-left: 4px;
+}
+
+.nav-buttons {
+    display: flex;
+    align-items: center;
+    margin-left: 0px;
+}
+
+.nav-buttons > * {
+    margin-left: 4px;
+}
+
+.batch-import-toggle {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    margin-right: 8px;
+    font-size: 12px;
+    color: #666;
+    user-select: none;
+}
+
+.step-indicator {
+    font-size: 13px;
+    color: #666;
+    margin-right: 10px;
+}
+
+.step-indicator strong {
+    color: #4CAF50;
+}
+
+.content-card {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+}
+
+.content-card h3 {
+    margin: 0 0 15px 0;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #4CAF50;
+}
+
+/* ==================== Excel预览表格 ==================== */
+.excel-preview {
+    /* 不设置 overflow，让父容器处理滚动 */
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+/* 向导页面中的表格，不限制高度，让父容器处理滚动 */
+.table-panel .excel-preview {
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+    /* 让表格可以超出容器宽度 */
+    display: inline-block;
+    min-width: 100%;
+}
+
+.excel-preview table {
+    border-collapse: collapse;
+    font-size: 12px;
+    /* 不设置 width: 100%，让表格宽度随内容 */
+    min-width: 100%;
+}
+
+.excel-preview th, .excel-preview td {
+    border: 1px solid #ddd;
+    padding: 8px 10px;
+    text-align: left;
+    white-space: nowrap;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.excel-preview th {
+    background: #f5f5f5;
+    position: sticky;
+    top: 0;
+    font-weight: bold;
+}
+
+.excel-preview tr:hover td { background: #fff3e0; }
+.excel-preview td.selected { background: #4CAF50 !important; color: white; }
+.excel-preview tr.row-selected td { background: #e3f2fd !important; }
+.excel-preview td.skip-keyword { background: #ffcdd2 !important; color: #c62828; font-weight: bold; }
+.excel-preview td.cabinet-end-keyword { background: #fff3e0 !important; color: #e65100; font-weight: bold; }
+.excel-preview td.skip-keyword.cabinet-end-keyword { background: #e0f2f1 !important; color: #0f766e; font-weight: bold; }
+
+.row-number {
+    background: #f5f5f5 !important;
+    font-weight: bold;
+    text-align: left;
+    padding-left: 8px !important;
+    min-width: 70px;
+    white-space: nowrap;
+}
+
+/* ==================== 行标记样式 ==================== */
+.row-marker {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-left: 4px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.marker-category {
+    background: #e3f2fd;
+    color: #1565c0;
+}
+
+.marker-cabinet {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+
+.marker-bom {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.excel-preview tr.row-category td {
+    background: #e3f2fd !important;
+}
+
+.excel-preview tr.row-category td:first-child {
+    border-left: 3px solid #1565c0;
+}
+
+.excel-preview tr.row-cabinet td {
+    background: #e8f5e9 !important;
+}
+
+.excel-preview tr.row-cabinet td:first-child {
+    border-left: 3px solid #2e7d32;
+}
+
+.excel-preview tr.row-bom td {
+    background: #fff3e0 !important;
+}
+
+.excel-preview tr.row-bom td:first-child {
+    border-left: 3px solid #e65100;
+}
+
+/* ==================== 列映射 ==================== */
+.column-mapping { margin-top: 20px; }
+
+.mapping-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.mapping-row label { 
+    width: 100px; 
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.mapping-row select {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+/* ==================== 不导入行配置 ==================== */
+.skip-rows-config {
+    margin-top: 20px;
+    padding: 15px;
+    background: #fff8e1;
+    border-radius: 8px;
+}
+
+.skip-keyword-tag {
+    display: inline-flex;
+    align-items: center;
+    background: #ffcdd2;
+    color: #c62828;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    margin: 2px;
+}
+
+.skip-keyword-tag.cabinet-end-tag {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.skip-keyword-tag .remove {
+    margin-left: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+/* ==================== 模态框 ==================== */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-content {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    max-width: 450px;
+    width: 90%;
+}
+
+.modal-title { font-size: 18px; font-weight: bold; margin-bottom: 20px; }
+
+.modal-input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+.modal-field {
+    margin-bottom: 14px;
+}
+
+.modal-field-label {
+    display: block;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+
+.modal-input-hint {
+    text-align: right;
+    font-size: 11px;
+    color: #999;
+    margin-top: 2px;
+}
+
+.modal-buttons { 
+    display: flex; 
+    justify-content: flex-end; 
+    margin-left: -10px;
+}
+
+.modal-buttons > * {
+    margin-left: 10px;
+}
+
+/* ==================== 配置管理列表 ==================== */
+.config-manager-list {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid #eee;
+    border-radius: 6px;
+}
+
+.config-manager-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    border-bottom: 1px solid #eee;
+}
+
+.config-manager-item:last-child {
+    border-bottom: none;
+}
+
+.config-manager-item:hover {
+    background: #f9f9f9;
+}
+
+.config-manager-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.config-manager-name {
+    font-weight: bold;
+    font-size: 13px;
+    margin-bottom: 2px;
+}
+
+.config-manager-desc {
+    font-size: 11px;
+    color: #666;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.config-manager-actions {
+    display: flex;
+    flex-shrink: 0;
+    margin-left: -6px;
+}
+
+.config-manager-actions > * {
+    margin-left: 6px;
+}
+
+/* ==================== 配置预览模态框 ==================== */
+.config-preview-modal {
+    max-width: 800px;
+    width: 90vw;
+}
+
+.config-preview-info {
+    background: #f8f9fa;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 15px;
+}
+
+.config-preview-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 12px;
+}
+
+.config-preview-label {
+    font-weight: bold;
+    width: 80px;
+    flex-shrink: 0;
+    color: #555;
+}
+
+.config-preview-table {
+    border-top: 1px solid #eee;
+    padding-top: 12px;
+}
+
+/* ==================== 手动模式开关 ==================== */
+.manual-mode-toggle {
+    background: #f0f7ff;
+    border: 1px solid #b3d7ff;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+}
+
+.toggle-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    margin-left: -6px;
+}
+
+.toggle-label > * {
+    margin-left: 6px;
+}
+
+.toggle-label input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+}
+
+.toggle-hint {
+    font-size: 10px;
+    color: #666;
+    margin-top: 4px;
+}
+
+/* 柜信息映射的单元格 */
+.excel-preview td.cabinet-mapped {
+    background: #e8f5e9 !important;
+    border: 2px solid #4CAF50 !important;
+}
+
+/* ==================== 柜信息字段映射样式 ==================== */
+.cabinet-field-list {
+    margin-top: 8px;
+}
+
+.cabinet-field-row {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    margin-bottom: 4px;
+    background: #f9f9f9;
+    border-radius: 4px;
+    font-size: 12px;
+    transition: all 0.2s;
+}
+
+.cabinet-field-row.active {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+}
+
+.cabinet-field-name {
+    width: 45px;
+    font-weight: 500;
+    color: #333;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.cabinet-field-name:hover {
+    color: #1976d2;
+    text-decoration: underline;
+}
+
+.cabinet-field-row.active .cabinet-field-name {
+    color: #e65100;
+}
+
+.cabinet-field-arrow {
+    color: #999;
+    margin: 0 6px;
+    flex-shrink: 0;
+}
+
+.cabinet-field-value {
+    flex: 1;
+    color: #333;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin-left: -4px;
+}
+
+.cabinet-field-value > * {
+    margin-left: 4px;
+}
+
+.cabinet-field-value.has-value {
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background-color 0.15s;
+}
+
+.cabinet-field-value.has-value:hover {
+    background-color: #e3f2fd;
+}
+
+.cabinet-field-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cabinet-field-value.empty {
+    color: #999;
+    font-style: italic;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.cabinet-field-value.empty:hover {
+    color: #1976d2;
+    background-color: #f5f5f5;
+    border-radius: 4px;
+}
+
+.cabinet-field-pos {
+    color: #999;
+    font-size: 10px;
+    flex-shrink: 0;
+    margin-left: 4px;
+}
+
+.cabinet-field-clear {
+    color: #999;
+    cursor: pointer;
+    padding: 0 4px;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-left: 2px;
+}
+
+.cabinet-field-clear:hover {
+    color: #f44336;
+}
+
+.cabinet-hint {
+    font-size: 11px;
+    color: #666;
+    margin-top: 10px;
+    padding: 6px 8px;
+    background: #f5f5f5;
+    border-radius: 4px;
+}
+
+.cabinet-hint.active {
+    background: #fff3cd;
+    color: #e65100;
+    font-weight: 500;
+}
+
+.div_tabs {
+    width: 100%;
+    z-index: 99999;
+    position: absolute;
+    height: 33px;
+    top: 0px;
+  }
+
+/* ==================== 动画 ==================== */
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* ==================== 提示信息 ==================== */
+.hint {
+    background: #e3f2fd;
+    color: #1565c0;
+    padding: 12px 15px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 15px;
+}

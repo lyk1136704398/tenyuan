@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>报价BOM校验系统</title>
+    <link rel="stylesheet" href="static/css/font-awesome.min.css">
+    <link rel="stylesheet" href="static/css/quotation-check.css">
+</head>
+<body>
+    <div id="app" class="qcheck-container">
+        <!-- 返回链接 -->
+        <a href="/easydata/" class="back-link">← 返回主页</a>
+        
+        <!-- 页面标题 -->
+        <div class="page-header">
+            <h1><i class="fa fa-clipboard"></i> 报价BOM校验系统</h1>
+            <p>上传电器报价文件，自动按柜拆分BOM并校验元件配置是否合规</p>
+            <button class="btn btn-outline rule-mgr-btn" @click="openRuleManager">
+                <i class="fa fa-cog"></i> 管理检查项 <span class="rule-count-badge">{{ enabledRuleCount }}/{{ rules.length }}</span>
+            </button>
+        </div>
+        
+        <!-- 错误提示 -->
+        <div v-if="error" style="background:#fce4ec; color:#c62828; padding:12px 18px; border-radius:8px; margin-bottom:16px; font-size:13px;">
+            ⚠ {{ error }}
+            <span style="float:right; cursor:pointer; font-weight:bold;" @click="error=''">×</span>
+        </div>
+        
+        <!-- ==================== 阶段1: 文件上传 ==================== -->
+        <div class="upload-section">
+            <div class="file-drop-zone"
+                 :class="{ dragover: isDragover }"
+                 @click="$refs.fileInput.click()"
+                 @dragover.prevent="isDragover = true"
+                 @dragleave="isDragover = false"
+                 @drop.prevent="handleDrop">
+                <template v-if="!file">
+                    <div class="upload-icon"><i class="fa fa-file-text-o"></i></div>
+                    <div style="font-size:14px;">点击或拖拽报价Excel文件到这里</div>
+                    <div style="font-size:11px; color:#999; margin-top:6px;">支持 .xlsx .xls 格式</div>
+                </template>
+                <template v-else>
+                    <div style="font-size:14px;"><i class="fa fa-file-text-o"></i> {{ file.name }}</div>
+                    <div style="font-size:11px; color:#999; margin-top:4px;">点击重新选择文件</div>
+                </template>
+            </div>
+            <input type="file" ref="fileInput" accept=".xlsx,.xls" @change="handleFileSelect" style="display:none">
+            
+            <div v-if="file" class="file-info">
+                <span class="file-name">✓ {{ file.name }}</span>
+                <button class="btn btn-sm btn-gray" @click="removeFile">移除</button>
+            </div>
+            
+            <!-- 选项 -->
+            <div v-if="file" class="options-row">
+                <label class="option-item api-toggle-item">
+                    <input type="checkbox" v-model="useApi">
+                    <span class="api-toggle-label"><i class="fa fa-globe"></i> 调用元件语义API解析型号参数</span>
+                    <span class="api-toggle-hint">(L1基础校验、L2工程规则不依赖API，可关闭以加速校验)</span>
+                </label>
+                <label class="option-item" v-if="brandPriceSpec">
+                    <input type="checkbox" v-model="useLlmBrandMatch">
+                    <span><i class="fa fa-magic"></i> 启用AI智能品牌匹配</span>
+                    <span class="api-toggle-hint">(模糊匹配品牌名称，如"伊顿电气"自动匹配"伊顿"系列)</span>
+                </label>
+            </div>
+            
+            <!-- ==================== 校验层级/规则选择 ==================== -->
+            <div v-if="file" class="validation-scope-section">
+                <div class="scope-header">
+                    <span style="font-weight:600; font-size:14px;"><i class="fa fa-crosshairs"></i> 校验范围</span>
+                    <div class="scope-mode-tabs">
+                        <span class="scope-mode-tab" :class="{active: ruleSelectMode === 'layer'}" @click="setRuleSelectMode('layer')">按层级</span>
+                        <span class="scope-mode-tab" :class="{active: ruleSelectMode === 'rule'}" @click="setRuleSelectMode('rule')">按规则</span>
+                    </div>
+                </div>
+                
+                <!-- 按层级选择 -->
+                <div v-if="ruleSelectMode === 'layer'" class="scope-layer-select">
+                    <label class="layer-check-item" @click.prevent="toggleAllLayers()" style="margin-right:12px;">
+                        <input type="checkbox" :checked="layerSelectAll" @click.stop="toggleAllLayers()">
+                        <span>全部</span>
+                    </label>
+                    <label class="layer-check-item" v-for="l in [1,2,3]" :key="l" @click.prevent="toggleLayer(l)">
+                        <input type="checkbox" :checked="selectedLayers.indexOf(l) >= 0" @click.stop="toggleLayer(l)">
+                        <span class="layer-badge-sm" :class="'layer-' + l">{{ layerLabel(l) }}</span>
+                    </label>
+                </div>
+                
+                <!-- 按规则选择 -->
+                <div v-if="ruleSelectMode === 'rule'" class="scope-rule-select">
+                    <div class="scope-rule-actions">
+                        <button class="btn btn-xs btn-gray" @click="showRuleSelect = !showRuleSelect">
+                            {{ showRuleSelect ? '收起' : '展开' }}规则列表 (已选{{ selectedRuleIds.length }}条)
+                        </button>
+                        <button v-if="selectedRuleIds.length > 0" class="btn btn-xs btn-gray" @click="clearRuleSelection">清空</button>
+                        <span class="scope-rule-quick">
+                            快选:
+                            <a href="javascript:;" @click="selectLayerRules(1)">L1</a>
+                            <a href="javascript:;" @click="selectLayerRules(2)">L2</a>
+                            <a href="javascript:;" @click="selectLayerRules(3)">L3</a>
+                        </span>
+                    </div>
+                    <div v-if="showRuleSelect" class="scope-rule-list">
+                        <div v-for="rule in rules" :key="rule.id" class="scope-rule-item" 
+                             :class="{selected: selectedRuleIds.indexOf(rule.id) >= 0, disabled: !rule.enabled}"
+                             @click="rule.enabled && toggleRuleId(rule.id)">
+                            <input type="checkbox" :checked="selectedRuleIds.indexOf(rule.id) >= 0" :disabled="!rule.enabled" @click.stop="rule.enabled && toggleRuleId(rule.id)">
+                            <span class="layer-badge-sm" :class="'layer-' + rule.layer">L{{ rule.layer }}</span>
+                            <span class="scope-rule-name">{{ rule.name }}</span>
+                            <span class="scope-rule-cat">{{ categoryLabel(rule.category) }}</span>
+                        </div>
+                        <div v-if="rules.length === 0" style="text-align:center; color:#999; padding:12px;">
+                            加载规则列表...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ==================== 自定义工程规则（品牌价格） ==================== -->
+        <div v-if="file" class="brand-price-section">
+            <div class="bp-header" @click="showBrandPriceInput = !showBrandPriceInput">
+                <span class="bp-toggle-arrow" :class="{open: showBrandPriceInput}">▶</span>
+                <h3 style="margin:0; font-size:15px;"><i class="fa fa-sliders"></i> L2 自定义工程规则（品牌价格）
+                    <span v-if="brandPriceSpec" class="bp-status-badge bp-status-ready">
+                        ✓ 已配置 {{ brandPriceSpec.rules.length }} 条规则
+                    </span>
+                    <span v-else class="bp-status-badge bp-status-empty">未配置</span>
+                </h3>
+                <span style="font-size:12px; color:#999; margin-left:auto;">
+                    可选：粘贴品牌价格要求或上传规格文件，作为L2工程规则的一部分进行校验
+                </span>
+            </div>
+            
+            <div v-if="showBrandPriceInput" class="bp-content">
+                <!-- 输入方式切换 -->
+                <div class="bp-input-tabs">
+                    <div class="bp-input-tab" :class="{active: bpInputMode === 'text'}" @click="bpInputMode='text'">
+                        <i class="fa fa-pencil-square-o"></i> 粘贴文本
+                    </div>
+                    <div class="bp-input-tab" :class="{active: bpInputMode === 'excel'}" @click="bpInputMode='excel'">
+                        <i class="fa fa-file-excel-o"></i> 上传Excel
+                    </div>
+                </div>
+                
+                <!-- 文本输入 -->
+                <div v-if="bpInputMode === 'text'" class="bp-text-input">
+                    <textarea v-model="bpText" rows="6" class="bp-textarea"
+                        placeholder="粘贴品牌价格规格，例如：&#10;高低压柜&#10;主要元器件品牌 德力西&#10;真空断路器 可先列面价，出清单后我司再询价&#10;框架、塑壳 用新6系列，面价X0.266&#10;德力西非断路器产品 面价X0.37&#10;电容电抗 锦能 价格X1.25，品牌备注国优&#10;多功能表 恒通 面价X0.53 品牌备注国优"></textarea>
+                    <div class="bp-actions">
+                        <button class="btn btn-primary btn-sm" @click="parseBrandPriceText" 
+                                :disabled="bpParseLoading || !bpText.trim()">
+                            <span v-if="bpParseLoading" class="spinner" style="width:14px;height:14px;border-width:2px;margin-right:4px;"></span>
+                            <i class="fa fa-search"></i> 解析规格
+                        </button>
+                        <label class="bp-llm-toggle">
+                            <input type="checkbox" v-model="bpUseLlm">
+                            <i class="fa fa-magic"></i> 使用AI语义识别
+                        </label>
+                        <button v-if="brandPriceSpec" class="btn btn-gray btn-sm" @click="clearBrandPriceSpec">
+                            清除
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Excel上传 -->
+                <div v-if="bpInputMode === 'excel'" class="bp-excel-input">
+                    <div class="bp-excel-drop" @click="$refs.bpFileInput.click()">
+                        <template v-if="!bpFile">
+                            <span><i class="fa fa-file-excel-o"></i> 点击选择品牌价格规格Excel</span>
+                            <span style="font-size:11px; color:#999;">支持 .xlsx .xls 格式</span>
+                        </template>
+                        <template v-else>
+                            <span><i class="fa fa-file-text-o"></i> {{ bpFile.name }}</span>
+                            <span style="font-size:11px; color:#999;">点击重新选择</span>
+                        </template>
+                    </div>
+                    <input type="file" ref="bpFileInput" accept=".xlsx,.xls" @change="handleBpFileSelect" style="display:none">
+                    <div class="bp-actions" v-if="bpFile">
+                        <button class="btn btn-primary btn-sm" @click="parseBrandPriceExcel"
+                                :disabled="bpParseLoading">
+                            <span v-if="bpParseLoading" class="spinner" style="width:14px;height:14px;border-width:2px;margin-right:4px;"></span>
+                            <i class="fa fa-search"></i> 解析规格
+                        </button>
+                        <button class="btn btn-gray btn-sm" @click="bpFile=null">清除</button>
+                    </div>
+                </div>
+                
+                <!-- 解析错误 -->
+                <div v-if="bpError" class="bp-error">
+                    <i class="fa fa-exclamation-triangle"></i> {{ bpError }}
+                    <span style="float:right; cursor:pointer;" @click="bpError=''">×</span>
+                </div>
+                
+                <!-- 解析结果预览（可编辑） -->
+                <div v-if="brandPriceSpec" class="bp-preview">
+                    <div class="bp-preview-header">
+                        <h4 style="margin:0;"><i class="fa fa-check-circle" style="color:#2e7d32;"></i> 自定义工程规则解析结果
+                            <span v-if="bpParseMode" class="bp-parse-mode-tag" :class="bpParseMode">
+                                {{ bpParseMode === 'llm' ? '[AI识别]' : '[规则解析]' }}
+                            </span>
+                            <span style="font-size:12px; color:#888; font-weight:normal; margin-left:8px;">
+                                共 {{ brandPriceSpec.rules ? brandPriceSpec.rules.length : 0 }} 条规则
+                            </span>
+                        </h4>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span v-if="brandPriceSpec.main_brand" class="bp-main-brand">
+                                主品牌：
+                                <input type="text" v-model="brandPriceSpec.main_brand" class="bp-inline-input" style="width:70px;">
+                            </span>
+                            <span v-if="brandPriceSpec.cabinet_type" class="bp-cabinet-type">
+                                {{ brandPriceSpec.cabinet_type }}
+                            </span>
+                            <button class="btn btn-xs btn-primary" @click="addBpRule" title="添加规则">+ 添加规则</button>
+                        </div>
+                    </div>
+                    
+                    <!-- LLM规则摘要 -->
+                    <div v-if="llmSummary" class="llm-summary-box">
+                        <span class="llm-summary-label"><i class="fa fa-clipboard"></i> AI总结:</span>
+                        <span class="llm-summary-text">{{ llmSummary }}</span>
+                    </div>
+                    
+                    <table class="bp-rules-table">
+                        <thead>
+                            <tr>
+                                <th style="width:70px;">类型</th>
+                                <th>元件类别</th>
+                                <th>品牌</th>
+                                <th>型号/参数</th>
+                                <th>价格规则</th>
+                                <th>说明</th>
+                                <th style="width:70px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(rule, idx) in brandPriceSpec.rules" :key="idx" :class="{'bp-row-editing': bpEditingIdx === idx}">
+                                <!-- 查看模式 -->
+                                <template v-if="bpEditingIdx !== idx">
+                                    <td>
+                                        <span class="bp-rule-type-tag" :class="'rt-' + (rule.rule_type || 'brand_price')">
+                                            {{ ruleTypeDisplayLabel(rule.rule_type) }}
+                                        </span>
+                                    </td>
+                                    <td style="font-weight:600;">{{ rule.component_category }}</td>
+                                    <td>
+                                        <span v-if="rule.brand" class="bp-brand-tag">{{ rule.brand }}</span>
+                                        <span v-if="rule.brand_note" class="bp-note-tag">{{ rule.brand_note }}</span>
+                                        <span v-if="!rule.brand && !rule.brand_note" style="color:#999;">-</span>
+                                    </td>
+                                    <td>
+                                        <span v-if="rule.model_spec" class="bp-model-tag">{{ rule.model_spec }}</span>
+                                        <span v-if="rule.selection_basis" class="bp-selection-tag">
+                                            {{ rule.selection_basis === 'drawing' ? '[图纸]' : rule.selection_basis === 'spec_book' ? '[规格书]' : rule.selection_basis === 'fixed' ? '固定式' : rule.selection_basis }}
+                                        </span>
+                                        <span v-if="rule.scope_action" class="bp-scope-tag" :class="rule.scope_action">
+                                            {{ rule.scope_action === 'include' ? '✓ 需报价' : '✗ 不报价' }}
+                                        </span>
+                                        <span v-if="rule.parameter_requirements && Object.keys(rule.parameter_requirements).some(function(k){ return rule.parameter_requirements[k]; })" style="font-size:11px; color:#1976d2;">
+                                            <template v-for="(v, k) in rule.parameter_requirements">
+                                                <span v-if="v" style="margin-right:6px;">{{ k }}:{{ v }}</span>
+                                            </template>
+                                        </span>
+                                        <span v-if="!rule.model_spec && !rule.selection_basis && !rule.scope_action && !(rule.parameter_requirements && Object.keys(rule.parameter_requirements).some(function(k){ return rule.parameter_requirements[k]; }))" style="color:#999;">-</span>
+                                    </td>
+                                    <td>
+                                        <template v-if="rule.price_mode === 'multiplier'">
+                                            <span class="bp-price-tag">面价×{{ rule.price_multiplier }}</span>
+                                        </template>
+                                        <template v-else-if="rule.price_mode === 'inquiry'">
+                                            <span class="bp-price-tag inquiry">询价</span>
+                                        </template>
+                                        <template v-else-if="rule.price_mode === 'list_price'">
+                                            <span class="bp-price-tag list">先列面价</span>
+                                        </template>
+                                        <template v-else>
+                                            <span style="color:#999;">-</span>
+                                        </template>
+                                    </td>
+                                    <td style="font-size:11px; color:#666;">{{ rule.special_note || rule.series || '-' }}</td>
+                                    <td>
+                                        <button class="btn-icon" @click="startBpRuleEdit(idx)" title="编辑"><i class="fa fa-pencil"></i></button>
+                                        <button class="btn-icon" @click="removeBpRule(idx)" title="删除"><i class="fa fa-trash-o"></i></button>
+                                    </td>
+                                </template>
+                                <!-- 编辑模式 -->
+                                <template v-else>
+                                    <td>
+                                        <select v-model="rule.rule_type" class="bp-edit-select" style="width:70px;">
+                                            <option value="brand_price">品牌价格</option>
+                                            <option value="model_spec">型号规格</option>
+                                            <option value="scope">报价范围</option>
+                                            <option value="selection">选型方式</option>
+                                            <option value="general">其他</option>
+                                        </select>
+                                    </td>
+                                    <td><input type="text" v-model="rule.component_category" class="bp-edit-input" placeholder="元件类别"></td>
+                                    <td>
+                                        <input type="text" v-model="rule.brand" class="bp-edit-input" placeholder="品牌" style="width:60px;">
+                                        <input type="text" v-model="rule.brand_note" class="bp-edit-input" placeholder="备注" style="width:40px;">
+                                    </td>
+                                    <td>
+                                        <input type="text" v-model="rule.model_spec" class="bp-edit-input" placeholder="型号规格" style="width:100px;">
+                                    </td>
+                                    <td>
+                                        <select v-model="rule.price_mode" class="bp-edit-select">
+                                            <option value="none">无</option>
+                                            <option value="multiplier">面价乘数</option>
+                                            <option value="inquiry">询价</option>
+                                            <option value="list_price">先列面价</option>
+                                            <option value="fixed">固定价</option>
+                                        </select>
+                                        <input v-if="rule.price_mode === 'multiplier'" type="number" step="0.001" v-model.number="rule.price_multiplier" class="bp-edit-input" style="width:60px;" placeholder="乘数">
+                                    </td>
+                                    <td><input type="text" v-model="rule.special_note" class="bp-edit-input" placeholder="说明" style="width:80px;"></td>
+                                    <td>
+                                        <button class="btn-icon" @click="saveBpRuleEdit(idx)" title="保存"><i class="fa fa-check"></i></button>
+                                        <button class="btn-icon" @click="cancelBpRuleEdit()" title="取消"><i class="fa fa-times"></i></button>
+                                    </td>
+                                </template>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <!-- LLM原始返回展示（可折叠，调试用） -->
+                    <div v-if="llmRawResponse" class="llm-debug-section">
+                        <div class="llm-debug-toggle" @click="showLlmDebug = !showLlmDebug">
+                            <span class="bp-toggle-arrow" :class="{open: showLlmDebug}">▶</span>
+                            <span style="font-size:12px; color:#888;"><i class="fa fa-search"></i> 查看LLM原始返回 (调试)</span>
+                        </div>
+                        <div v-if="showLlmDebug" class="llm-debug-content">
+                            <pre class="llm-raw-output">{{ llmRawResponse }}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ==================== 阶段2: 预览 ==================== -->
+        <div v-if="stage === 'preview' && previewData" class="preview-section">
+            <h3><i class="fa fa-cubes"></i> 报价文件解析预览</h3>
+            <div style="display:flex; gap:24px; margin-bottom:16px; font-size:13px; color:#555;">
+                <span>工作表: <b>{{ previewData.sheets ? previewData.sheets.length : 0 }}</b> 个</span>
+                <span>识别柜子: <b>{{ previewData.total_cabinets }}</b> 个</span>
+                <span>BOM元件: <b>{{ previewData.total_items }}</b> 条</span>
+            </div>
+            
+            <!-- 柜子卡片列表 -->
+            <div v-if="previewData.cabinets && previewData.cabinets.length > 0" class="cabinet-list">
+                <div v-for="cab in previewData.cabinets" :key="cab.cabinet_id" class="cabinet-card">
+                    <div class="cab-id">{{ cab.cabinet_id }}</div>
+                    <div class="cab-name">{{ cab.cabinet_name }} <span v-if="cab.cabinet_model" style="color:#999; font-size:12px;">({{ cab.cabinet_model }})</span></div>
+                    <div class="cab-meta">
+                        {{ cab.sheet_name }} · {{ cab.item_count }} 个元件
+                        <span v-if="cab.cabinet_type"> · {{ cab.cabinet_type }}</span>
+                    </div>
+                </div>
+            </div>
+            <div v-else style="text-align:center; color:#999; padding:24px;">
+                未识别到柜子BOM明细，请确认文件格式
+            </div>
+            
+            <!-- 开始校验按钮 -->
+            <div style="text-align:center; margin-top:24px;">
+                <button class="btn btn-primary btn-lg" 
+                        @click="startValidation"
+                        :disabled="loading || !previewData.total_cabinets">
+                    <span v-if="loading" class="spinner"></span>
+                    <i class="fa fa-search"></i> 开始校验
+                </button>
+            </div>
+        </div>
+        
+        <!-- ==================== 阶段3: 校验中 ==================== -->
+        <div v-if="stage === 'validating'" class="progress-section">
+            <div class="spinner" style="width:36px; height:36px; border-width:4px;"></div>
+            <h3 style="margin-top:16px;">正在校验中...</h3>
+            <div class="progress-text">{{ progressText }}</div>
+            <div class="progress-bar-wrapper">
+                <div class="progress-bar" style="width:60%;"></div>
+            </div>
+            <div style="color:#999; font-size:12px; margin-top:8px;">
+                如启用API解析，可能需要较长时间，请耐心等待
+            </div>
+        </div>
+        
+        <!-- ==================== 阶段4: 结果展示 ==================== -->
+        <div v-if="stage === 'result' && summary">
+            <!-- 操作按钮 -->
+            <div class="actions-bar">
+                <button class="btn btn-success" @click="downloadReport"><i class="fa fa-download"></i> 下载校验报告</button>
+                <button class="btn btn-primary" @click="startValidation"><i class="fa fa-refresh"></i> 重新校验</button>
+                <button class="btn btn-gray" @click="restart"><i class="fa fa-folder-open-o"></i> 换一个文件</button>
+            </div>
+            
+            <!-- 汇总卡片 -->
+            <div class="result-section">
+                <h3 style="margin:0 0 16px 0;"><i class="fa fa-bar-chart"></i> 校验结果汇总</h3>
+                <div class="summary-cards">
+                    <div class="summary-card total">
+                        <div class="num">{{ summary.total }}</div>
+                        <div class="label">总检查项</div>
+                    </div>
+                    <div class="summary-card pass">
+                        <div class="num">{{ summary.passed }}</div>
+                        <div class="label">通过</div>
+                    </div>
+                    <div class="summary-card fail">
+                        <div class="num">{{ summary.failed }}</div>
+                        <div class="label">失败</div>
+                    </div>
+                    <div class="summary-card warn">
+                        <div class="num">{{ summary.warned }}</div>
+                        <div class="label">警告</div>
+                    </div>
+                    <div class="summary-card skip">
+                        <div class="num">{{ summary.skipped }}</div>
+                        <div class="label">跳过</div>
+                    </div>
+                </div>
+                <!-- 按层级统计 -->
+                <div v-if="resultLayerStats" class="layer-stats-row">
+                    <div v-for="(stats, layer) in resultLayerStats" :key="layer" class="layer-stat-item">
+                        <span class="layer-badge" :class="'layer-' + layer">{{ layerLabel(layer) }}</span>
+                        <span class="layer-stat-nums">
+                            <span class="ls-pass">✓{{ stats.passed }}</span>
+                            <span class="ls-fail">✗{{ stats.failed }}</span>
+                            <span class="ls-warn">⚠{{ stats.warned }}</span>
+                        </span>
+                    </div>
+                </div>
+                <!-- 自定义工程规则校验提示 -->
+                <div v-if="summary.custom_rules_enabled" class="bp-result-banner">
+                    <span class="layer-badge layer-2">L2 工程规则</span>
+                    <span style="font-size:13px; color:#555;">
+                        自定义工程规则（品牌价格）校验已启用，共 {{ summary.custom_rules_count }} 条检查结果
+                        <template v-if="summary.llm_brand_match"> · <i class="fa fa-magic"></i> AI品牌匹配已开启</template>
+                    </span>
+                </div>
+                <!-- 筛选范围提示 -->
+                <div v-if="summary.selected_layers || summary.selected_rule_ids" class="scope-result-banner">
+                    <span style="font-size:13px; color:#e65100;">
+                        <i class="fa fa-exclamation-triangle"></i> 当前为筛选校验：
+                        <template v-if="summary.selected_layers">
+                            层级 <span v-for="l in summary.selected_layers" :key="l" class="layer-badge-sm" :class="'layer-' + l" style="margin:0 2px;">L{{l}}</span>
+                        </template>
+                        <template v-if="summary.selected_rule_ids">
+                            指定规则 {{ summary.selected_rule_ids.length }} 条
+                        </template>
+                    </span>
+                </div>
+            </div>
+            
+            <!-- 按柜结果 -->
+            <div class="result-section" v-if="cabinets.length > 0">
+                <h3 style="margin:0 0 16px 0;"><i class="fa fa-cubes"></i> 按柜BOM明细 & 校验结果</h3>
+                
+                <div v-for="cab in cabinets" :key="cab.cabinet_id" class="cabinet-bom-section">
+                    <!-- 柜头 -->
+                    <div class="cabinet-bom-toggle" @click="toggleCabinet(cab.cabinet_id)">
+                        <span class="arrow" :class="{open: expandedCabinets[cab.cabinet_id]}">▶</span>
+                        <span style="font-weight:600; color:#1976d2;">{{ cab.cabinet_id }}</span>
+                        <span>{{ cab.cabinet_name }}</span>
+                        <span v-if="cab.cabinet_model" style="color:#999; font-size:12px;">({{ cab.cabinet_model }})</span>
+                        <span style="margin-left:auto; font-size:12px; color:#666;">
+                            {{ cab.item_count }}个元件 · 通过率 {{ getCabinetPassRate(cab.cabinet_id) }}
+                        </span>
+                    </div>
+                    
+                    <div v-if="expandedCabinets[cab.cabinet_id]">
+                        <!-- 柜级校验结果（无元件关联的整柜规则） -->
+                        <div v-if="getCabinetLevelResults(cab.cabinet_id).length > 0" class="cab-level-results">
+                            <div class="cab-level-results-title"><i class="fa fa-clipboard"></i> 整柜校验规则</div>
+                            <table class="cab-level-table">
+                                <tbody>
+                                    <tr v-for="r in getCabinetLevelResults(cab.cabinet_id)" :key="r.rule_id + r.message">
+                                        <td style="width:80px;"><span class="layer-badge" :class="'layer-' + getResultLayer(r)">{{ layerLabel(getResultLayer(r)) }}</span></td>
+                                        <td style="width:160px; color:#555; font-size:12px;">{{ r.rule_name }}</td>
+                                        <td style="width:72px;"><span class="status-badge" :class="statusClass(r.status)">{{ statusLabel(r.status) }}</span></td>
+                                        <td style="font-size:12px; color:#444;">{{ r.message }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- BOM清单（含内联校验） -->
+                        <div v-if="getCabinetItems(cab.cabinet_id).length > 0">
+                            <table class="bom-items-table bom-inline-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:32px;">#</th>
+                                        <th style="width:18%;">元件名称</th>
+                                        <th style="width:22%;">型号规格</th>
+                                        <th style="width:9%;">品牌</th>
+                                        <th style="width:6%;">数量</th>
+                                        <th style="width:11%;">校验状态</th>
+                                        <th>API参数</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template v-for="(item, idx) in getCabinetItems(cab.cabinet_id)">
+                                        <tr :key="'row-'+idx" :class="getBomRowClass(cab.cabinet_id, item.name)">
+                                            <td style="color:#999; font-size:11px;">{{ idx + 1 }}</td>
+                                            <td style="font-weight:500;">{{ item.name }}</td>
+                                            <td style="font-size:12px; color:#444; word-break:break-all;">{{ item.model }}</td>
+                                            <td style="font-size:12px;">
+                                                <span v-if="item.brand" :style="{ color: item.api_brand && !item.manufacturer ? '#1890ff' : '#333' }">
+                                                    {{ item.brand }}
+                                                    <span v-if="item.api_brand && !item.manufacturer" style="font-size:10px; color:#1890ff;">(API)</span>
+                                                </span>
+                                                <span v-else style="color:#ccc;">-</span>
+                                            </td>
+                                            <td style="text-align:center;">{{ item.quantity }}</td>
+                                            <!-- 内联校验状态列 -->
+                                            <td class="bom-status-cell">
+                                                <div v-if="getItemResults(cab.cabinet_id, item.name).length === 0" style="color:#ddd; font-size:12px;">-</div>
+                                                <div v-else
+                                                    class="bom-status-badge"
+                                                    :class="'bom-status-' + getBomItemWorstStatus(cab.cabinet_id, item.name)"
+                                                    @click="toggleBomRow(cab.cabinet_id + '_' + item.row_num)"
+                                                    :title="'点击展开' + getItemResults(cab.cabinet_id, item.name).length + '条校验结果'">
+                                                    {{ worstStatusIcon(getBomItemWorstStatus(cab.cabinet_id, item.name)) }}
+                                                    <span class="bom-result-count">{{ getItemResults(cab.cabinet_id, item.name).length }}</span>
+                                                    <span class="bom-expand-arrow" :class="{open: expandedBomRows[cab.cabinet_id + '_' + item.row_num]}">▼</span>
+                                                </div>
+                                            </td>
+                                            <td style="font-size:11px; color:#888;">
+                                                <template v-if="item.api_params && item.api_params.properties">
+                                                    <span v-for="(v,k) in item.api_params.properties" :key="k" style="margin-right:6px;">{{ k }}:{{ v }}</span>
+                                                </template>
+                                                <span v-else-if="item.api_type" style="color:#bbb;">{{ item.api_type }}</span>
+                                            </td>
+                                        </tr>
+                                        <!-- 内联展开的校验结果面板 -->
+                                        <tr v-if="expandedBomRows[cab.cabinet_id + '_' + item.row_num]" :key="'expand-'+idx" class="bom-result-expand-row">
+                                            <td colspan="7" class="bom-result-expand-cell">
+                                                <div class="bom-result-panel">
+                                                    <div v-for="(r, ri) in getItemResults(cab.cabinet_id, item.name)" :key="ri" class="bom-result-item">
+                                                        <span class="status-badge" :class="statusClass(r.status)" style="flex-shrink:0;">{{ statusLabel(r.status) }}</span>
+                                                        <span class="layer-badge-sm" :class="'layer-' + getResultLayer(r)" style="flex-shrink:0; margin-left:4px;">L{{ getResultLayer(r) }}</span>
+                                                        <span class="bom-result-rulename">{{ r.rule_name }}</span>
+                                                        <span class="bom-result-msg">{{ r.message }}</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 全部结果列表 -->
+            <div class="result-section">
+                <h3 style="margin:0 0 16px 0;"><i class="fa fa-list"></i> 全部检查结果</h3>
+                
+                <!-- 标签筛选 -->
+                <div class="result-tabs">
+                    <div class="result-tab" :class="{active: resultTab === 'all'}" @click="resultTab='all'">
+                        全部 <span class="badge badge-all">{{ summary.total }}</span>
+                    </div>
+                    <div class="result-tab" :class="{active: resultTab === 'fail'}" @click="resultTab='fail'">
+                        失败 <span class="badge badge-fail">{{ failCount }}</span>
+                    </div>
+                    <div class="result-tab" :class="{active: resultTab === 'warn'}" @click="resultTab='warn'">
+                        警告 <span class="badge badge-warn">{{ warnCount }}</span>
+                    </div>
+                    <div class="result-tab" :class="{active: resultTab === 'pass'}" @click="resultTab='pass'">
+                        通过 <span class="badge badge-pass">{{ passCount }}</span>
+                    </div>
+                    <div class="result-tab" :class="{active: resultTab === 'skip'}" @click="resultTab='skip'">
+                        跳过 <span class="badge" style="background:#f5f5f5; color:#999;">{{ skipCount }}</span>
+                    </div>
+                </div>
+                <!-- 层级筛选 -->
+                <div class="layer-filter-tabs">
+                    <span class="layer-filter-label">按层级:</span>
+                    <div class="layer-filter-btn" :class="{active: resultLayerTab === 'all'}" @click="resultLayerTab='all'">全部</div>
+                    <div class="layer-filter-btn layer-1" :class="{active: resultLayerTab === 1}" @click="resultLayerTab=1">L1 基础</div>
+                    <div class="layer-filter-btn layer-2" :class="{active: resultLayerTab === 2}" @click="resultLayerTab=2">L2 工程</div>
+                    <div class="layer-filter-btn layer-3" :class="{active: resultLayerTab === 3}" @click="resultLayerTab=3">L3 经验</div>
+                </div>
+                
+                <table class="result-table">
+                    <thead>
+                        <tr>
+                            <th style="width:5%;">#</th>
+                            <th style="width:10%;">柜号</th>
+                            <th style="width:10%;">柜名</th>
+                            <th style="width:6%;">层级</th>
+                            <th style="width:18%;">规则</th>
+                            <th style="width:8%;">状态</th>
+                            <th>检查结果</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(r, idx) in filteredResults" :key="idx">
+                            <td>{{ idx + 1 }}</td>
+                            <td style="font-weight:600; color:#1976d2;">{{ r.cabinet_id }}</td>
+                            <td>{{ r.cabinet_name }}</td>
+                            <td>
+                                <span class="layer-badge" :class="'layer-' + getResultLayer(r)">{{ layerLabel(getResultLayer(r)) }}</span>
+                            </td>
+                            <td>{{ r.rule_name }}</td>
+                            <td><span class="status-badge" :class="statusClass(r.status)">{{ statusLabel(r.status) }}</span></td>
+                            <td style="font-size:12px;">{{ r.message }}</td>
+                        </tr>
+                        <tr v-if="filteredResults.length === 0">
+                            <td colspan="7" style="text-align:center; color:#999; padding:24px;">暂无数据</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- 加载状态（解析预览时） -->
+        <div v-if="loading && stage === 'upload'" style="text-align:center; padding:40px; color:#666;">
+            <div class="spinner" style="width:30px; height:30px;"></div>
+            <div style="margin-top:12px;">正在解析文件...</div>
+        </div>
+
+        <!-- ==================== 规则管理弹窗 ==================== -->
+        <div v-if="showRuleManager" class="rule-overlay" @click.self="closeRuleManager">
+            <div class="rule-panel">
+                <!-- 面板头部 -->
+                <div class="rule-panel-header">
+                <h2><i class="fa fa-cog"></i> 检查项管理</h2>
+                    <span class="rule-panel-close" @click="closeRuleManager">✕</span>
+                </div>
+
+                <!-- 提示信息 -->
+                <div v-if="ruleError" class="rule-msg rule-msg-error">
+                    <i class="fa fa-exclamation-triangle"></i> {{ ruleError }}
+                    <span style="float:right; cursor:pointer; font-weight:bold;" @click="ruleError=''">×</span>
+                </div>
+                <div v-if="ruleSuccess" class="rule-msg rule-msg-success">
+                    ✓ {{ ruleSuccess }}
+                </div>
+
+                <!-- 操作栏 -->
+                <div class="rule-toolbar">
+                    <span style="font-size:13px; color:#666;">共 {{ rules.length }} 条规则，{{ enabledRuleCount }} 条启用</span>
+                    <button class="btn btn-primary btn-sm" @click="openAddForm" v-if="!showAddForm">＋ 新增规则</button>
+                </div>
+                <!-- 规则筛选栏 -->
+                <div class="rule-filter-bar">
+                    <div class="rule-filter-group">
+                        <span class="rule-filter-label">分类:</span>
+                        <select v-model="ruleFilterCategory" class="rule-filter-select">
+                            <option value="all">全部</option>
+                            <option value="HV">高压柜</option>
+                            <option value="LV">低压柜</option>
+                        </select>
+                    </div>
+                    <div class="rule-filter-group">
+                        <span class="rule-filter-label">层级:</span>
+                        <select v-model="ruleFilterLayer" class="rule-filter-select">
+                            <option value="all">全部</option>
+                            <option value="1">L1 基础规则</option>
+                            <option value="2">L2 工程规则</option>
+                            <option value="3">L3 经验规则</option>
+                        </select>
+                    </div>
+                    <span class="rule-filter-count">筛选: {{ filteredRules.length }} 条</span>
+                </div>
+
+                <!-- ===== 新增规则区域 ===== -->
+                <div v-if="showAddForm" class="rule-add-section">
+                    <div class="rule-add-header">
+                        <h4><i class="fa fa-plus"></i> 新增检查规则</h4>
+                        <span class="rule-panel-close" @click="resetAddForm" style="font-size:18px;">✕</span>
+                    </div>
+                    <p style="font-size:12px; color:#888; margin:0 0 12px 0;">
+                        用自然语言描述检查规则，系统将自动解析为可执行的校验逻辑。
+                    </p>
+
+                    <div class="rule-add-input-row">
+                        <textarea v-model="newRuleDesc" rows="3" class="rule-textarea"
+                            placeholder="例如：每台框架断路器需要配3个指示灯和2个按钮&#10;例如：每台塑壳断路器需要配1个漏电保护器&#10;例如：真空断路器需要配微机保护装置"></textarea>
+                    </div>
+
+                    <div class="rule-add-actions">
+                        <label class="option-item" style="font-size:12px;">
+                            <input type="checkbox" v-model="useLlm"> 使用AI大模型增强解析
+                        </label>
+                        <div>
+                            <button class="btn btn-gray btn-sm" @click="resetAddForm">取消</button>
+                            <button class="btn btn-primary btn-sm" @click="parseDescription" :disabled="parseLoading || !newRuleDesc.trim()">
+                                <span v-if="parseLoading" class="spinner" style="width:14px;height:14px;border-width:2px;margin-right:4px;"></span>
+                                <i class="fa fa-search"></i> 智能解析
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 解析错误 -->
+                    <div v-if="parseError" class="rule-msg rule-msg-error" style="margin-top:10px;">
+                        {{ parseError }}
+                    </div>
+
+                    <!-- 解析结果预览 -->
+                    <div v-if="parsedRule" class="rule-parsed-preview">
+                        <h5><i class="fa fa-check-circle" style="color:#2e7d32;"></i> 解析结果预览</h5>
+                        <table class="rule-preview-table">
+                            <tr><td class="lbl">规则名称</td><td>{{ parsedRule.name }}</td></tr>
+                            <tr><td class="lbl">规则描述</td><td>{{ parsedRule.description }}</td></tr>
+                            <tr><td class="lbl">规则类型</td><td><span class="rule-type-tag">{{ ruleTypeLabel(parsedRule.type) }}</span></td></tr>
+                            <tr><td class="lbl">严重级别</td><td>{{ parsedRule.severity === 'error' ? '✗ 错误' : '△ 警告' }}</td></tr>
+                            <tr v-if="parsedRule.source">
+                                <td class="lbl">源元件</td>
+                                <td>{{ parsedRule.source.keywords ? parsedRule.source.keywords.join(', ') : '' }}</td>
+                            </tr>
+                            <tr v-if="parsedRule.target">
+                                <td class="lbl">目标元件</td>
+                                <td>{{ parsedRule.target.keywords ? parsedRule.target.keywords.join(', ') : '' }}</td>
+                            </tr>
+                            <tr v-if="parsedRule.trigger">
+                                <td class="lbl">触发元件</td>
+                                <td>{{ parsedRule.trigger.keywords ? parsedRule.trigger.keywords.join(', ') : '' }}</td>
+                            </tr>
+                            <tr v-if="parsedRule.ratio"><td class="lbl">数量比例</td><td>1 : {{ parsedRule.ratio }}</td></tr>
+                            <tr v-if="parsedRule.required_accessories">
+                                <td class="lbl">必需附件</td>
+                                <td>
+                                    <span v-for="(acc, i) in parsedRule.required_accessories" :key="i" class="acc-tag">
+                                        {{ acc.name }} ×{{ acc.quantity || acc.min_quantity || 1 }}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr v-if="parsedRule.condition">
+                                <td class="lbl">适用条件</td>
+                                <td>{{ parsedRule.condition.cabinet_type_keywords ? parsedRule.condition.cabinet_type_keywords.join(', ') : '有条件' }}</td>
+                            </tr>
+                        </table>
+                        <div style="text-align:right; margin-top:12px;">
+                            <button class="btn btn-gray btn-sm" @click="parsedRule=null">重新解析</button>
+                            <button class="btn btn-success btn-sm" @click="confirmAddRule"><i class="fa fa-check"></i> 确认添加</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== 规则列表 ===== -->
+                <div v-if="ruleManagerLoading" style="text-align:center; padding:30px; color:#999;">
+                    <div class="spinner" style="width:24px; height:24px;"></div>
+                    <div style="margin-top:8px;">加载中...</div>
+                </div>
+
+                <div v-else class="rule-list">
+                    <div v-for="rule in filteredRules" :key="rule.id" class="rule-item" :class="{ disabled: !rule.enabled }">
+                        <!-- 非编辑模式 -->
+                        <template v-if="editingRuleId !== rule.id">
+                            <div class="rule-item-main">
+                                <div class="rule-item-toggle" @click="toggleRuleEnabled(rule)" :title="rule.enabled ? '点击禁用' : '点击启用'">
+                                    <span class="toggle-switch" :class="{ on: rule.enabled }"></span>
+                                </div>
+                                <div class="rule-item-info">
+                                    <div class="rule-item-title">
+                                        <span class="rule-id-tag">{{ rule.id }}</span>
+                                        <span class="layer-badge" :class="'layer-' + rule.layer" v-if="rule.layer">{{ layerLabel(rule.layer) }}</span>
+                                        <span class="category-badge" :class="'cat-' + (rule.category || '').toLowerCase()" v-if="rule.category">{{ categoryLabel(rule.category) }}</span>
+                                        <span>{{ rule.name }}</span>
+                                        <span class="rule-type-tag">{{ ruleTypeLabel(rule.type) }}</span>
+                                        <span class="rule-severity-tag" :class="rule.severity">
+                                            {{ rule.severity === 'error' ? '✗' : '△' }}
+                                        </span>
+                                    </div>
+                                    <div class="rule-item-desc">{{ rule.description }}</div>
+                                    <div class="rule-item-meta">{{ ruleConfigSummary(rule) }}</div>
+                                </div>
+                                <div class="rule-item-actions">
+                                    <button class="btn btn-sm btn-gray" @click="startEdit(rule)" title="编辑">✎</button>
+                                    <button class="btn btn-sm btn-primary" @click="runSingleRule(rule.id)" title="只校验此规则" v-if="file && stage === 'preview'">▶</button>
+                                    <button class="btn btn-sm btn-danger" @click="requestDelete(rule.id)" title="删除"
+                                        v-if="deleteConfirmId !== rule.id">✕</button>
+                                    <template v-if="deleteConfirmId === rule.id">
+                                        <button class="btn btn-sm btn-danger" @click="confirmDelete(rule.id)">确认删除</button>
+                                        <button class="btn btn-sm btn-gray" @click="cancelDelete">取消</button>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- 编辑模式 -->
+                        <template v-else>
+                            <div class="rule-edit-form">
+                                <div class="rule-edit-row">
+                                    <label>规则名称</label>
+                                    <input type="text" v-model="editForm.name" class="rule-input">
+                                </div>
+                                <div class="rule-edit-row">
+                                    <label>规则描述</label>
+                                    <input type="text" v-model="editForm.description" class="rule-input">
+                                </div>
+                                <div class="rule-edit-row" style="display:flex; gap:16px;">
+                                    <label style="display:flex; align-items:center; gap:6px;">
+                                        启用 <input type="checkbox" v-model="editForm.enabled">
+                                    </label>
+                                    <label style="display:flex; align-items:center; gap:6px;">
+                                        严重级别
+                                        <select v-model="editForm.severity" class="rule-select">
+                                            <option value="error">错误</option>
+                                            <option value="warning">警告</option>
+                                        </select>
+                                    </label>
+                                </div>
+                                <div style="text-align:right; margin-top:8px;">
+                                    <button class="btn btn-sm btn-gray" @click="cancelEdit">取消</button>
+                                    <button class="btn btn-sm btn-primary" @click="saveEdit(rule)"><i class="fa fa-save"></i> 保存</button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div v-if="rules.length === 0 && !ruleManagerLoading" style="text-align:center; color:#999; padding:30px;">
+                        暂无检查规则
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="static/js/vue.min.js"></script>
+<script src="static/js/auth.js"></script>
+<script src="static/js/quotation-check-api.js"></script>
+<script src="static/js/quotation-check-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pandas
+openpyxl
+xlrd
+python-multipart
+python-dotenv
+requests
+oss2

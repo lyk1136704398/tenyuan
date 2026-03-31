@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Excel模板转换系统</title>
+    <script src="static/js/vue.min.js"></script>
+    <link rel="stylesheet" href="static/css/font-awesome.min.css">
+    <link rel="stylesheet" href="static/css/style.css">
+    <link rel="stylesheet" href="static/css/message.css">
+    <script src="static/js/message.js"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="div_tabs" style="" v-on:mousedown="bodyMouseMove"></div>
+        
+        <!-- 主页面 -->
+        <div v-if="!showWizard" class="main-page">
+            <!-- 系统标题 -->
+            <div class="page-header">
+                <h2 class="page-title">智能导入箱柜BOM</h2>
+            </div>
+            
+            <!-- 横向布局：左侧上传 + 右侧操作 -->
+            <div class="home-layout">
+                <!-- 左侧：文件上传 -->
+                <div class="home-left">
+                    <div class="upload-area" 
+                         :class="{ dragover: isDragover, 'has-file': currentFile }"
+                         v-on:click="currentFile ? null : $refs.fileInput.click()"
+                         v-on:dragover.prevent="isDragover = true"
+                         v-on:dragleave="isDragover = false"
+                         v-on:drop.prevent="handleDrop">
+                        <template v-if="!currentFile">
+                            <div class="upload-icon"><i class="fa fa-folder-open-o" style="color: #4CAF50;"></i></div>
+                            <div style="font-size: 14px;">点击上传甲方BOM清单</div>
+                            <div style="font-size: 11px; color: #999; margin-top: 4px;">支持 .xlsx .xls 文件</div>
+                        </template>
+                        <template v-else>
+                            <div class="file-display">
+                                <span class="file-icon"><i class="fa fa-file-excel-o"></i></span>
+                                <span class="file-name">{{ currentFile.name }}</span>
+                                <button class="btn-remove" v-on:click.stop="removeFile" title="移除文件">×</button>
+                            </div>
+                            <div style="font-size: 11px; color: #999; margin-top: 4px; cursor: pointer;" v-on:click.stop="$refs.fileInput.click()">点击重新选择文件</div>
+                        </template>
+                    </div>
+                    <input type="file" ref="fileInput" accept=".xlsx,.xls" v-on:change="handleFileSelect" style="display:none">
+                    
+                    <!-- 结果显示 -->
+                    <div v-if="result" class="result" :class="result.type" style="margin-top: 10px;">
+                        {{ result.message }}
+                    </div>
+                </div>
+                
+                <!-- 右侧：操作区域 -->
+                <div class="home-right">
+                    <div class="action-buttons-h">
+                        <div class="action-btn-h" :class="{ disabled: !currentFile, active: showConfigSelect }" v-on:click="showQuickConvert">
+                            <span class="action-icon"><i class="fa fa-bolt" style="color: #4CAF50;"></i></span>
+                            <div class="action-content">
+                                <span class="action-text">快速导入</span>
+                                <span class="action-desc">选择已有配置进行导入</span>
+                            </div>
+                        </div>
+                        <div class="action-btn-h" :class="{ disabled: !currentFile }" v-on:click="startWizard">
+                            <span class="action-icon"><i class="fa fa-wrench" style="color: #1565c0;"></i></span>
+                            <div class="action-content">
+                                <span class="action-text">配置向导</span>
+                                <span class="action-desc">创建新的配置规则</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 快速转换配置选择（全宽，与上方对齐） -->
+            <div v-if="showConfigSelect" class="config-select-full">
+                <div class="config-select-header">
+                    <span style="font-weight: bold; font-size: 13px;">选择配置</span>
+                    <button v-if="configs.length > 0" class="btn-manage-config" v-on:click="showConfigManager = true">
+                        <i class="fa fa-cog"></i> 管理配置 ({{ configs.length }})
+                    </button>
+                </div>
+                <select v-model="selectedConfig" class="config-select">
+                    <option value="">-- 请选择配置 --</option>
+                    <option v-for="cfg in configs" :key="cfg.name" :value="cfg.name">
+                        {{ truncateText(cfg.name, 24) }}{{ cfg.description ? ' (' + truncateText(cfg.description, 12) + ')' : '' }}
+                    </option>
+                </select>
+                <div class="config-select-actions">
+                    <button class="btn btn-sm btn-primary" v-on:click="doQuickConvert" :disabled="!selectedConfig">开始导入</button>
+                    <button class="btn btn-sm btn-gray" v-on:click="showConfigSelect = false">取消</button>
+                </div>
+            </div>
+            
+            <!-- 功能说明区域（始终显示） -->
+            <div class="feature-info-wrapper">
+                <div class="feature-info-header">
+                    <span class="feature-info-title"><i class="fa fa-book"></i> 使用指南</span>
+                </div>
+                <div class="feature-steps-v">
+                    <div class="step-item-v">
+                        <div class="step-badge">1</div>
+                        <div class="step-content-v">
+                            <div class="step-title-v">上传清单文件</div>
+                            <div class="step-desc-v">点击上方虚线框区域，选择并上传 .xlsx 或 .xls 格式的甲方 BOM 清单文件。</div>
+                        </div>
+                    </div>
+                    <div class="step-item-v">
+                        <div class="step-badge">2</div>
+                        <div class="step-content-v">
+                            <div class="step-title-v">选择导入方式</div>
+                            <div class="step-desc-v">
+                                <div class="step-sub-line">若 清单格式与已有配置匹配：点击右侧「快速导入」，直接复用配置规则导入数据。</div>
+                                <div class="step-sub-line">若为新格式清单：点击右侧「配置向导」，创建专属的字段映射与解析规则，精确导入数据。</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="step-item-v">
+                        <div class="step-badge">3</div>
+                        <div class="step-content-v">
+                            <div class="step-title-v">完成数据导入</div>
+                            <div class="step-desc-v">系统将自动识别清单中的分类、箱柜及元件信息，生成标准化数据并完成导入。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 配置向导页面 -->
+        <div v-else class="wizard-page">
+            <!-- 顶部步骤条 -->
+            <div class="wizard-header">
+                <div class="steps-bar">
+                    <template v-for="(step, index) in steps" :key="index">
+                        <div class="step-item"
+                             :class="{ active: currentStep === index + 1, completed: currentStep > index + 1 }"
+                             @click="goToStep(index + 1)">
+                            <div class="step-number">{{ index + 1 }}</div>
+                            <div class="step-title">{{ step.title }}</div>
+                        </div>
+                        <div v-if="index < steps.length - 1" class="step-connector" :class="{ completed: currentStep > index + 1 }"></div>
+                    </template>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-danger btn-sm" @click="cancelWizard">退出向导</button>
+                </div>
+            </div>
+
+            <!-- 主内容区 -->
+            <div class="wizard-body">
+                <!-- 左侧匹配信息面板 -->
+                <div class="match-panel">
+                    <div class="match-panel-header">
+                        步骤 {{ currentStep }}: {{ steps[currentStep - 1] ? steps[currentStep - 1].title : '' }}
+                    </div>
+                    <div class="match-panel-content">
+                        <!-- 操作提示 -->
+                        <div class="match-section">
+                            <div class="match-label">操作提示</div>
+                            <div class="match-value highlight">
+                                <span v-if="currentStep === 1">点击右侧表格中包含"分类名称"的行</span>
+                                <span v-else-if="currentStep === 2">
+                                    {{ activeCabinetField ? '点击表格选择【' + activeCabinetField + '】的值' : '点击表格自动匹配，或点击字段名手动指定' }}
+                                </span>
+                                <span v-else-if="currentStep === 3">点击BOM表头所在的行</span>
+                                <span v-else-if="currentStep === 4">点击需要过滤的单元格，或在下方输入关键词</span>
+                            </div>
+                        </div>
+
+                        <!-- 第1步：分类行 -->
+                        <div v-if="currentStep === 1" class="match-section">
+                            <div class="match-label">已匹配内容</div>
+                            <div v-if="steps[0].skipped" class="match-value empty">已跳过</div>
+                            <div v-else-if="steps[0].matchedValue" class="match-value">
+                                {{ steps[0].matchedValue }}
+                                <span class="cabinet-field-clear" @click="clearCategorySelection" title="清除" style="float: right;">×</span>
+                            </div>
+                            <div v-else class="match-value empty">未选择，请点击右侧表格</div>
+                        </div>
+
+                        <!-- 第2步：柜信息行 - 字段映射模式 -->
+                        <div v-if="currentStep === 2" class="match-section">
+                            <div class="match-label">字段映射</div>
+                            <div style="font-size: 11px; color: #e65100; margin-bottom: 8px; padding: 4px 8px; background: #fff3e0; border-radius: 4px;">
+                                ⚠ 柜号为必选字段，其他字段可选
+                            </div>
+                            <div class="cabinet-field-list">
+                                <div v-for="field in cabinetFields" :key="field"
+                                     class="cabinet-field-row"
+                                     :class="{ active: activeCabinetField === field }">
+                                    <span class="cabinet-field-name"
+                                          @click="setActiveCabinetField(field)"
+                                          :title="activeCabinetField === field ? '点击取消' : '点击后在表格中选择'">
+                                        {{ field }}
+                                    </span>
+                                    <span class="cabinet-field-arrow">→</span>
+                                    <span v-if="cabinetFieldMapping[field] && cabinetFieldMapping[field].value" class="cabinet-field-value has-value"
+                                          @click="setActiveCabinetField(field)"
+                                          :title="'点击重新选择'">
+                                        <span class="cabinet-field-text">{{ cabinetFieldMapping[field].value }}</span>
+                                        <span class="cabinet-field-pos">{{ String.fromCharCode(64 + cabinetFieldMapping[field].col) }}列</span>
+                                        <span class="cabinet-field-clear" @click.stop="clearCabinetFieldMapping(field)" title="清除">×</span>
+                                    </span>
+                                    <span v-else class="cabinet-field-value empty"
+                                          @click="setActiveCabinetField(field)">
+                                        {{ activeCabinetField === field ? '请点击表格...' : '点击选择' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div v-if="activeCabinetField" class="cabinet-hint active">
+                                正在指定【{{ activeCabinetField }}】，请点击表格中的单元格
+                            </div>
+                            <div v-else class="cabinet-hint">
+                                点击字段名或右侧区域手动选择，或点击表格行自动匹配
+                            </div>
+                            <button v-if="config.cabinet" class="btn btn-sm btn-gray" style="margin-top: 10px;" @click="clearCabinetSelection">
+                                清除所有
+                            </button>
+                        </div>
+
+                        <!-- 第3步：BOM表头行 + 列映射配置 -->
+                        <template v-if="currentStep === 3">
+                            <div v-if="!steps[2].value" class="match-section">
+                                <div class="match-label">已匹配内容</div>
+                                <div class="match-value empty">未选择，请点击右侧表格</div>
+                            </div>
+                            <div v-else class="match-section">
+                                <div class="match-label">列映射配置</div>
+                                <div v-for="stdCol in standardColumns" :key="stdCol" style="display: flex; align-items: center; margin-top: 5px; font-size: 11px;">
+                                    <label style="width: 55px; flex-shrink: 0;">{{ stdCol }}</label>
+                                    <select v-model="columnMapping[stdCol]" style="flex: 1; padding: 3px; border: 1px solid #ddd; border-radius: 4px; font-size: 11px;">
+                                        <option value="">--</option>
+                                        <option v-for="bomCol in bomColumnsWithIndex" :key="bomCol.value" :value="bomCol.value">
+                                            {{ bomCol.display }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-sm btn-gray" style="margin-top: 10px;" v-on:click="clearBomSelection">
+                                    清除所有
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- 第4步：不导入行 -->
+                        <template v-if="currentStep >= 4">
+                            <div class="match-section" :class="{ 'active-target': step4ClickTarget === 'skip' }"
+                                 @click="step4ClickTarget = 'skip'" style="cursor: pointer;">
+                                <div class="match-label">
+                                    <label style="display: flex; align-items: center; cursor: pointer;">
+                                        <input type="radio" v-model="step4ClickTarget" value="skip" style="margin: 0; margin-right: 6px;">
+                                        过滤关键词（不导入BOM）
+                                    </label>
+                                </div>
+                                <div style="display: flex; margin-top: 8px;">
+                                    <input type="text" v-model="skipKeywordInput" placeholder="关键词"
+                                           @keyup.enter="addSkipKeyword"
+                                           @focus="step4ClickTarget = 'skip'"
+                                           style="flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 11px; margin-right: 4px;">
+                                    <button class="btn btn-secondary" style="padding: 5px 8px; font-size: 11px; white-space: nowrap;" @click="addSkipKeyword">+</button>
+                                </div>
+                                <div v-if="config.skip_row_keywords.length > 0" style="margin-top: 10px;">
+                                    <span v-for="(keyword, idx) in config.skip_row_keywords" :key="idx" class="skip-keyword-tag">
+                                        {{ keyword }}
+                                        <span class="remove" @click.stop="removeSkipKeyword(idx)">&times;</span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="match-section" :class="{ 'active-target': step4ClickTarget === 'cabinet_end' }"
+                                 @click="step4ClickTarget = 'cabinet_end'" style="margin-top: 15px; cursor: pointer;">
+                                <div class="match-label">
+                                    <label style="display: flex; align-items: center; cursor: pointer;">
+                                        <input type="radio" v-model="step4ClickTarget" value="cabinet_end" style="margin: 0; margin-right: 6px;">
+                                        柜子结束标识（可选）
+                                    </label>
+                                </div>
+                                <div style="font-size: 11px; color: #666; margin-top: 4px;">
+                                    遇到这些关键词的行时，表示当前柜子BOM结束
+                                </div>
+                                <div style="font-size: 11px; color: #e65100; margin-top: 4px; padding: 4px 8px; background: #fff3e0; border-radius: 4px;">
+                                    ⚠ 仅当柜信息超过一行时才需要配置此项
+                                </div>
+                                <div style="display: flex; margin-top: 8px;">
+                                    <input type="text" v-model="cabinetStartKeywordInput" placeholder="如：单台合计"
+                                           @keyup.enter="addCabinetStartKeyword"
+                                           @focus="step4ClickTarget = 'cabinet_end'"
+                                           style="flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 11px; margin-right: 4px;">
+                                    <button class="btn btn-secondary" style="padding: 5px 8px; font-size: 11px; white-space: nowrap;" @click="addCabinetStartKeyword">+</button>
+                                </div>
+                                <div v-if="config.cabinet_start_keywords && config.cabinet_start_keywords.length > 0" style="margin-top: 10px;">
+                                    <span v-for="(keyword, idx) in config.cabinet_start_keywords" :key="idx" class="skip-keyword-tag cabinet-end-tag">
+                                        {{ keyword }}
+                                        <span class="remove" @click.stop="removeCabinetStartKeyword(idx)">&times;</span>
+                                    </span>
+                                </div>
+                                <div v-else-if="step4ClickTarget === 'cabinet_end'" style="margin-top: 8px; color: #1976d2; font-size: 12px;">
+                                    ← 点击表格单元格添加
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 右侧表格面板 -->
+                <div class="table-panel">
+                    <div class="table-panel-header">
+                        <h4>{{ currentFile ? currentFile.name : '' }}</h4>
+                        <span style="font-size: 12px; color: #666;">点击表格选择内容</span>
+                    </div>
+                    <!-- Sheet 标签栏：仅多 Sheet 时显示 -->
+                    <div v-if="sheetList.length > 1" class="sheet-tabs">
+                        <div v-for="name in sheetList" :key="name"
+                             class="sheet-tab" :class="{ active: selectedSheet === name, baseline: baselineSheetName === name }"
+                             @click="switchSheet(name)">
+                            {{ name }}
+                            <span v-if="baselineSheetName === name" class="sheet-tab-badge">基准</span>
+                        </div>
+                    </div>
+                    <div v-if="sheetList.length > 1" class="sheet-baseline-bar">
+                        <div class="sheet-baseline-info">
+                            <span class="sheet-baseline-label">当前基准 Sheet：</span>
+                            <span class="sheet-baseline-name">{{ baselineSheetName || '未设置' }}</span>
+                            <span class="sheet-baseline-hint">导入时会自动套用到结构相似的其他 Sheet</span>
+                        </div>
+                        <button v-if="selectedSheet && selectedSheet !== baselineSheetName" class="btn btn-sm btn-primary" v-on:click="setCurrentSheetAsBaseline">
+                            设为基准 Sheet
+                        </button>
+                        <span v-else class="sheet-baseline-status">当前为基准 Sheet</span>
+                    </div>
+                    <div class="table-panel-content">
+                        <div class="excel-preview">
+                            <div v-if="!previewData" style="padding: 40px; text-align: center; color: #666;">
+                                加载中...
+                            </div>
+                            <table v-else>
+                                <tr>
+                                    <th class="row-number">#</th>
+                                    <th v-for="c in previewData.col_count" :key="c">
+                                        {{ String.fromCharCode(64 + c) }}
+                                    </th>
+                                </tr>
+                                <tr v-for="(row, rowIdx) in previewData.rows" :key="rowIdx"
+                                    :class="getRowClass(rowIdx)">
+                                    <td class="row-number">
+                                        {{ rowIdx + 1 }}
+                                        <span v-if="isCategoryRow(rowIdx)" class="row-marker marker-category">分类</span>
+                                        <span v-if="isCabinetRow(rowIdx)" class="row-marker marker-cabinet">柜</span>
+                                        <span v-if="isBomRow(rowIdx)" class="row-marker marker-bom">BOM</span>
+                                    </td>
+                                    <td v-for="(cell, colIdx) in row" :key="colIdx"
+                                        :class="{
+                                            selected: selectedCell && selectedCell.row === rowIdx && selectedCell.col === colIdx,
+                                            'skip-keyword': currentStep === 4 && isSkipKeyword(cell),
+                                            'cabinet-end-keyword': currentStep === 4 && isCabinetEndKeyword(cell),
+                                            'cabinet-mapped': isCabinetMappedCell(rowIdx, colIdx)
+                                        }"
+                                        :title="cell || ''"
+                                        @click="cellClicked(rowIdx, colIdx)">
+                                        {{ cell || '' }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部操作按钮栏 -->
+            <div class="fixed-action-bar">
+                <div class="action-bar-left">
+                    <div v-if="result" :class="['result', result.type]" style="margin: 0; padding: 6px 12px; font-size: 12px;">
+                        {{ result.message }}
+                    </div>
+                    <!-- AI自动识别按钮（仅步骤1-3前置阶段显示） -->
+                    <button v-if="currentStep <= 3 && (typeof aiAnalyzing !== 'undefined' ? !aiAnalyzing : false)"
+                            class="btn btn-ai" @click="runAiAutoMark" title="用AI自动识别分类行、柜信息行、BOM表头行">
+                        <i class="fa fa-magic" aria-hidden="true"></i> AI自动识别
+                    </button>
+                    <button v-if="(typeof aiAnalyzing !== 'undefined') && aiAnalyzing" class="btn btn-ai" disabled>
+                        <i class="fa fa-spinner fa-spin" aria-hidden="true"></i> AI识别中...
+                    </button>
+                </div>
+                <div class="action-bar-right">
+                    <button v-if="steps[currentStep - 1] && steps[currentStep - 1].optional && !steps[currentStep - 1].value && !steps[currentStep - 1].skipped"
+                            class="btn btn-gray" @click="skipStep">
+                        跳过此步
+                    </button>
+                    <label v-if="currentStep >= 4 && sheetList.length > 1" class="batch-import-toggle">
+                        <input type="checkbox" v-model="config.apply_all_sheets" style="margin-right: 4px; vertical-align: middle;">
+                        导入全部Sheet（沿用当前识别规则）
+                    </label>
+                    <template v-if="currentStep >= 4">
+                        <!-- <button class="btn btn-secondary" @click="processOnly">仅处理</button> -->
+                        <button class="btn btn-secondary" @click="exportToImportJson">仅导入</button>
+                        <button class="btn btn-primary" @click="saveAndProcess">保存并导入</button>
+                    </template>
+                    <div class="nav-buttons">
+                        <button v-if="currentStep > 1" class="btn btn-warning" @click="prevStep">
+                            ← 上一步
+                        </button>
+                        <button v-if="canGoNext" class="btn btn-primary" @click="nextStep">
+                            下一步 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 保存配置模态框 -->
+        <Transition name="fade">
+            <div v-if="showSaveModal" class="modal-overlay">
+                <div class="modal-content">
+                    <div class="modal-title">保存配置</div>
+                    <div class="modal-field">
+                        <label class="modal-field-label">配置名称 <span style="color:#e53935">*</span></label>
+                        <input type="text" class="modal-input" v-model="saveForm.name" placeholder="请输入配置名称（如：川开格式）" maxlength="50">
+                        <div class="modal-input-hint">{{ saveForm.name.length }}/50</div>
+                    </div>
+                    <div class="modal-field">
+                        <label class="modal-field-label">配置描述</label>
+                        <input type="text" class="modal-input" v-model="saveForm.description" placeholder="配置描述（可选）" maxlength="100">
+                        <div class="modal-input-hint">{{ saveForm.description.length }}/100</div>
+                    </div>
+                    <div class="modal-buttons">
+                        <button class="btn btn-sm btn-gray" @click="showSaveModal = false">取消</button>
+                        <button class="btn btn-sm btn-primary" @click="confirmSave">保存</button>
+                    </div>
+                </div>
+            </div>
+        </Transition>
+
+        <!-- 配置管理模态框 -->
+        <Transition name="fade">
+            <div v-if="showConfigManager" class="modal-overlay" @click.self="showConfigManager = false">
+                <div class="modal-content" style="max-width: 500px;">
+                    <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>配置管理</span>
+                        <span style="font-size: 12px; color: #666;">共 {{ configs.length }} 个配置</span>
+                    </div>
+                    <div class="config-manager-list">
+                        <div v-if="configs.length === 0" style="text-align: center; color: #999; padding: 20px;">
+                            暂无保存的配置
+                        </div>
+                        <div v-for="cfg in configs" :key="cfg.name" class="config-manager-item">
+                            <div class="config-manager-info">
+                                <div class="config-manager-name">{{ cfg.name }}</div>
+                                <div class="config-manager-desc">{{ cfg.description || '无描述' }}</div>
+                            </div>
+                            <div class="config-manager-actions">
+                                <button class="btn btn-sm btn-secondary" @click="openConfigPreview(cfg.name)">预览</button>
+                                <button class="btn btn-sm btn-danger" @click="deleteConfig(cfg.name)">删除</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-buttons" style="margin-top: 15px;">
+                        <button class="btn btn-sm btn-gray" @click="showConfigManager = false">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </Transition>
+
+        <!-- 配置预览模态框 -->
+        <Transition name="fade">
+            <div v-if="showConfigPreview && previewConfig" class="modal-overlay" @click.self="showConfigPreview = false">
+                <div class="modal-content config-preview-modal">
+                    <div class="modal-title" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 32px;">配置预览：{{ previewConfig.name }}</span>
+                        <button class="btn" style="background: white; padding: 0; font-size: 22px; line-height: 1; flex-shrink: 0; color: #999; border: none; cursor: pointer;" @click="showConfigPreview = false">×</button>
+                    </div>
+
+                    <div class="config-preview-info">
+                        <div class="config-preview-row" v-if="previewConfig.category && previewConfig.category.row">
+                            <span class="config-preview-label">分类行:</span>
+                            <span>第 {{ previewConfig.category.row }} 行</span>
+                            <span v-if="previewConfig.category.name" style="color: #666; margin-left: 8px;">({{ previewConfig.category.name }})</span>
+                        </div>
+                        <div class="config-preview-row" v-if="previewConfig.cabinet && previewConfig.cabinet.rows">
+                            <span class="config-preview-label">柜信息行:</span>
+                            <span>第 {{ previewConfig.cabinet.rows.join(', ') }} 行</span>
+                        </div>
+                        <div class="config-preview-row" v-if="previewConfig.bom_header && previewConfig.bom_header.row">
+                            <span class="config-preview-label">BOM表头:</span>
+                            <span>第 {{ previewConfig.bom_header.row }} 行</span>
+                        </div>
+                        <div class="config-preview-row" v-if="previewConfig.skip_row_keywords && previewConfig.skip_row_keywords.length">
+                            <span class="config-preview-label">过滤关键词:</span>
+                            <span style="color: #c62828; font-weight: 500;">{{ previewConfig.skip_row_keywords.join(', ') }}</span>
+                        </div>
+                        <div class="config-preview-row" v-if="previewConfig.cabinet_start_keywords && previewConfig.cabinet_start_keywords.length">
+                            <span class="config-preview-label">结束标识:</span>
+                            <span style="color: #e65100; font-weight: 500;">{{ previewConfig.cabinet_start_keywords.join(', ') }}</span>
+                        </div>
+                        <div class="config-preview-row" v-if="previewConfig.column_mapping">
+                            <span class="config-preview-label">列映射:</span>
+                            <span style="font-size: 11px;">
+                                {{ Object.entries(previewConfig.column_mapping).filter(([k,v]) => v).map(([k,v]) => k + '→' + v).join(', ') || '无' }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="config-preview-table" v-if="previewConfig.preview_rows && previewConfig.preview_rows.length">
+                        <div style="font-size: 12px; color: #666; margin-bottom: 8px;">表格预览（保存时的数据）:</div>
+                        <div class="excel-preview" style="max-height: 300px; overflow: auto;">
+                            <table>
+                                <tr>
+                                    <th class="row-number">#</th>
+                                    <th v-for="c in (previewConfig.preview_col_count || 12)" :key="c">
+                                        {{ String.fromCharCode(64 + c) }}
+                                    </th>
+                                </tr>
+                                <tr v-for="(row, rowIdx) in previewConfig.preview_rows" :key="rowIdx"
+                                    :class="getPreviewRowClass(rowIdx)">
+                                    <td class="row-number">
+                                        {{ rowIdx + 1 }}
+                                        <span v-if="isPreviewCategoryRow(rowIdx)" class="row-marker marker-category">分类</span>
+                                        <span v-if="isPreviewCabinetRow(rowIdx)" class="row-marker marker-cabinet">柜</span>
+                                        <span v-if="isPreviewBomRow(rowIdx)" class="row-marker marker-bom">BOM</span>
+                                    </td>
+                                    <td v-for="(cell, colIdx) in row" :key="colIdx"
+                                        :class="{
+                                            'cabinet-mapped': isPreviewCabinetMappedCell(rowIdx, colIdx),
+                                            'skip-keyword': isPreviewSkipKeyword(cell),
+                                            'cabinet-end-keyword': isPreviewCabinetEndKeyword(cell)
+                                        }">
+                                        {{ cell }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div v-else style="text-align: center; color: #999; padding: 20px; font-size: 12px;">
+                        该配置没有保存表格预览数据
+                    </div>
+                </div>
+            </div>
+        </Transition>
+    </div>
+<script src="static/js/vue.min.js"></script>
+<script src="static/js/excel-mapper-utils.js"></script>
+<script src="static/js/auth.js"></script>
+<script src="static/js/excel-mapper-api.js"></script>
+<script src="static/js/excel-mapper-app.js"></script>
+</body>
+</html>
